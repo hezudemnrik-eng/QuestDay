@@ -128,6 +128,8 @@ export default function TaskForm({ onClose, defaultDate, task }: Props) {
                 <TrashIcon size={18} />
               </button>
             )}
+            {/* Zweiter Speichern-Knopf oben: bleibt erreichbar, auch wenn unten die Tastatur liegt. */}
+            <button type="submit" form="task-form" className="sheet-save">Sichern</button>
             <button type="button" className="sheet-close" onClick={onClose} aria-label="Schließen">
               <CloseIcon />
             </button>
@@ -158,7 +160,7 @@ export default function TaskForm({ onClose, defaultDate, task }: Props) {
           </div>
         )}
 
-        <form className="sheet-form" onSubmit={handleSubmit}>
+        <form id="task-form" className="sheet-form" onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="title">Titel</label>
             <input

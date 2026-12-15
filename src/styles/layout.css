@@ -164,7 +164,11 @@
 
 .sheet-overlay {
   position: fixed;
-  inset: 0;
+  left: 0;
+  right: 0;
+  /* sichtbare Fläche über einer offenen iOS-Tastatur, siehe utils/visualViewport.ts */
+  top: var(--vv-top, 0px);
+  height: var(--vv-height, 100dvh);
   background: rgba(0, 0, 0, 0.4);
   z-index: 20;
   display: flex;
@@ -186,7 +190,7 @@
   background: var(--color-bg);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   padding: 20px 16px 0;
-  max-height: 88dvh;
+  max-height: min(88dvh, calc(var(--vv-height, 100dvh) - 8px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -244,6 +248,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.sheet-save {
+  border: none;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2));
+  -webkit-tap-highlight-color: transparent;
 }
 
 .sheet-delete {

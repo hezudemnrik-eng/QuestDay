@@ -112,7 +112,7 @@ export default function TodosView({ onOpenSettings }: Props) {
   return (
     <div>
       <AppHeader onOpenSettings={onOpenSettings}>
-        <div className="page-title">ToDos</div>
+        <div className="page-title">Aufgaben</div>
       </AppHeader>
 
       <QuickAddRow />

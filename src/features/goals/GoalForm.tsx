@@ -119,6 +119,7 @@ export default function GoalForm({ onClose, goal, existingSubSteps }: Props) {
                 <TrashIcon size={18} />
               </button>
             )}
+            <button type="submit" form="goal-form" className="sheet-save">Sichern</button>
             <button type="button" className="sheet-close" onClick={onClose} aria-label="Schließen">
               <CloseIcon />
             </button>
@@ -209,7 +210,7 @@ export default function GoalForm({ onClose, goal, existingSubSteps }: Props) {
           </div>
         )}
 
-        <form className="sheet-form" onSubmit={handleSubmit}>
+        <form id="goal-form" className="sheet-form" onSubmit={handleSubmit}>
           <div className="field">
             <label htmlFor="goalTitle">Titel</label>
             <input
