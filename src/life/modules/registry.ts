@@ -18,7 +18,6 @@ export type ModuleKind =
   | 'fitnessNutrition'
   | 'fitnessTraining'
   | 'fitnessWeight'
-  | 'fitnessSupplements'
 
 export interface ModuleDef {
   id: string
@@ -67,12 +66,6 @@ export const MODULES: ModuleDef[] = [
     id: 'fit-weight', title: 'Gewicht & KFA', icon: '⚖️', area: 'body', kind: 'fitnessWeight', unit: 'kg', decimals: 1,
     description: 'Aus der Fitness-App: Gewicht, Körperfett und Maße (Vault: 20-Fitness/Gewicht.md).',
     tips: ['Wochendurchschnitte sind aussagekräftiger als einzelne Tage.'],
-    defaultEnabled: true,
-  },
-  {
-    id: 'fit-supplements', title: 'Supplement-Plan', icon: '💊', area: 'food', kind: 'fitnessSupplements',
-    description: 'Aus der Fitness-App: Supplement-Plan zum Abhaken (Vault: 20-Fitness/Supplemente.md).',
-    tips: ['Kreatin wirkt durch tägliche Einnahme, der Zeitpunkt ist zweitrangig.'],
     defaultEnabled: true,
   },
   // ——— Schlaf ———
@@ -137,8 +130,8 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: 'supplements', title: 'Supplements', icon: '💊', area: 'food', kind: 'supplements',
-    description: 'Vitamine & Medikamente mit Uhrzeit abhaken.',
-    tips: ['Vitamin D am besten mit einer fetthaltigen Mahlzeit.', 'Magnesium abends kann beim Entspannen helfen.'],
+    description: 'Eigene Supplements & Medikamente und der Supplement-Plan der Fitness-App (Vault) in einer Liste zum Abhaken.',
+    tips: ['Kreatin wirkt durch tägliche Einnahme, der Zeitpunkt ist zweitrangig.', 'Vitamin D am besten mit einer fetthaltigen Mahlzeit.', 'Magnesium abends kann beim Entspannen helfen.'],
     defaultEnabled: true,
   },
   // ——— Körper ———

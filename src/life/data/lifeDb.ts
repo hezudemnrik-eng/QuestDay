@@ -165,8 +165,16 @@ class LifeDB extends Dexie {
     })
     this.version(2).stores({ tombstones: 'key' })
     this.version(3).stores({ vaultDocs: 'path, typ, date, [typ+date]' })
+    // Supplement-Plan und Supplements sind ein Modul: Häkchen des alten Plan-Moduls übernehmen.
+    this.version(4).stores({}).upgrade(async (tx) => {
+      await tx.table('logs').where('moduleId').equals(LEGACY_SUPPLEMENT_MODULE).modify({ moduleId: 'supplements' })
+      await tx.table('moduleConfigs').delete(LEGACY_SUPPLEMENT_MODULE)
+    })
   }
 }
+
+/** Früheres eigenes Modul für den Supplement-Plan der Fitness-App. */
+export const LEGACY_SUPPLEMENT_MODULE = 'fit-supplements'
 
 export const lifeDb = new LifeDB()
 

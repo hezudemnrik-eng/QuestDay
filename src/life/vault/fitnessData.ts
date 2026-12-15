@@ -36,6 +36,11 @@ export async function supplementPlan(): Promise<SupplementPlanItem[]> {
   return doc?.parsed.kind === 'supplements' ? doc.parsed.data : []
 }
 
+/** Stabiler Schlüssel eines Plan-Eintrags für das Abhaken. */
+export function planKey(p: SupplementPlanItem): string {
+  return `${p.name}|${p.dose}|${p.time}`
+}
+
 export async function athlete(): Promise<Record<string, string> | null> {
   const doc = await lifeDb.vaultDocs.where('typ').equals('athlet').first()
   return doc?.parsed.kind === 'athlete' ? doc.parsed.data : null
@@ -58,9 +63,5 @@ export async function fitnessHistory(kind: string, endDate: string, days: number
   if (kind === 'fitnessNutrition') byDate = new Map((await nutritionRange(start, endDate)).filter((n) => n.kcal != null).map((n) => [n.date, n.kcal!]))
   if (kind === 'fitnessTraining') byDate = new Map((await trainingsRange(start, endDate)).map((t) => [t.date, doneSets(t)]))
   if (kind === 'fitnessWeight') byDate = new Map((await weightRows()).filter((r) => r.weight != null).map((r) => [r.date, r.weight!]))
-  if (kind === 'fitnessSupplements') {
-    const logs = await lifeDb.logs.where('moduleId').equals('fit-supplements').filter((l) => l.date >= start && l.date <= endDate).toArray()
-    for (const l of logs) byDate.set(l.date, (byDate.get(l.date) ?? 0) + 1)
-  }
   return dates.map((date) => ({ date, value: byDate.get(date) ?? null }))
 }

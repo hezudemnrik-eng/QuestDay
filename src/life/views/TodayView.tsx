@@ -20,7 +20,7 @@ import { MODULES, moduleById } from '../modules/registry'
 import { quoteOfDay } from '../data/quotes'
 import ModuleCard from '../widgets/ModuleCard'
 import CheckinSheet from './CheckinSheet'
-import { athlete } from '../vault/fitnessData'
+import { athlete, supplementPlan } from '../vault/fitnessData'
 import './life-views.css'
 
 interface Props {
@@ -48,7 +48,8 @@ async function dayScore(date: string, tasksDone: number, tasksTotal: number) {
     const p = progressOf(def, c.goal, dayValue(def, own))
     if (p != null) parts.push(p)
   }
-  const supplements = await lifeDb.supplements.count()
+  // eigene Supplements + Plan der Fitness-App
+  const supplements = (await lifeDb.supplements.count()) + (await supplementPlan()).length
   if (configs.some((c) => c.moduleId === 'supplements') && supplements > 0) {
     parts.push(Math.min(1, logs.filter((l) => l.moduleId === 'supplements').length / supplements))
   }

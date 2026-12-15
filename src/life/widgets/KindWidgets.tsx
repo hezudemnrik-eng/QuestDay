@@ -28,6 +28,7 @@ import {
 } from '../data/lifeRepo'
 import { confetti, useDayLogs, useHoldRepeat, useNow, vibrate } from '../hooks'
 import Gauge from './Gauge'
+import { planKey, supplementPlan } from '../vault/fitnessData'
 
 export interface WidgetProps {
   def: ModuleDef
@@ -403,8 +404,34 @@ export function BreathWidget({ def, date }: WidgetProps) {
 }
 
 // ——— Supplements ———
+const SLOT_ORDER = ['Morgens', 'Mittags', 'Vor dem Training', 'Nach dem Training', 'Abends', 'Vor dem Schlafen', 'Sonstige']
+
+/** Uhrzeit (HH:mm) der eigenen Supplements in dieselben Zeitfenster wie der Plan der Fitness-App. */
+function slotOf(time: string): string {
+  if (SLOT_ORDER.includes(time)) return time
+  const m = /^(\d{1,2}):(\d{2})$/.exec(time)
+  if (!m) return time.trim() || 'Sonstige'
+  const h = Number(m[1])
+  if (h < 11) return 'Morgens'
+  if (h < 15) return 'Mittags'
+  if (h < 21) return 'Abends'
+  return 'Vor dem Schlafen'
+}
+
+interface SuppItem {
+  key: string
+  name: string
+  dose: string
+  slot: string
+  time: string | null
+  color: string | null
+  ownId: string | null
+}
+
+/** Eigene Supplements und der Plan der Fitness-App (Vault, nur lesen) in einer Liste. */
 export function SupplementsWidget({ def, date }: WidgetProps) {
-  const supplements = useLiveQuery(() => lifeDb.supplements.orderBy('order').toArray(), []) ?? []
+  const own = useLiveQuery(() => lifeDb.supplements.orderBy('order').toArray(), []) ?? []
+  const plan = useLiveQuery(() => supplementPlan(), []) ?? []
   const logs = useDayLogs(def.id, date)
   const [adding, setAdding] = useState<'none' | 'manual' | 'doctor'>('none')
   const [name, setName] = useState('')
@@ -412,7 +439,26 @@ export function SupplementsWidget({ def, date }: WidgetProps) {
   const [dose, setDose] = useState('')
   const [doctorText, setDoctorText] = useState('')
   const colors = ['#f5a3c7', '#a5b4fc', '#fcd34d', '#86efac', '#fda4af', '#93c5fd']
-  const sorted = [...supplements].sort((a, b) => a.time.localeCompare(b.time))
+
+  const ownItems: SuppItem[] = own.map((s) => ({ key: s.id, name: s.name, dose: s.dose, slot: slotOf(s.time), time: s.time, color: s.color, ownId: s.id }))
+  const ownKeys = new Set(ownItems.map((i) => `${i.name.toLowerCase()}|${i.slot}`))
+  const planItems: SuppItem[] = plan
+    .map((p) => ({ key: planKey(p), name: p.name, dose: p.dose, slot: slotOf(p.time), time: null, color: null, ownId: null }))
+    .filter((i) => !ownKeys.has(`${i.name.toLowerCase()}|${i.slot}`))
+  const items = [...planItems, ...ownItems]
+  const rank = (slot: string) => (SLOT_ORDER.indexOf(slot) + 99) % 99
+  const slots = [...new Set(items.map((i) => i.slot))].sort((a, b) => rank(a) - rank(b))
+  const takenLog = (i: SuppItem) => logs.find((l) => (i.ownId ? l.data?.supplementId === i.ownId : l.data?.key === i.key))
+  const takenCount = items.filter((i) => takenLog(i)).length
+
+  const toggle = (i: SuppItem) => {
+    vibrate()
+    if (i.ownId) return void toggleSupplementTaken(i.ownId, date)
+    const taken = takenLog(i)
+    if (taken) void deleteLog(taken.id)
+    else void addLog(def.id, date, 1, { key: i.key, name: i.name, time: format(new Date(), 'HH:mm') })
+  }
+
   return (
     <div>
       <div className="row" style={{ gap: 12 }}>
@@ -423,7 +469,7 @@ export function SupplementsWidget({ def, date }: WidgetProps) {
         <form className="stack" style={{ gap: 8, margin: '8px 0' }} onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          void saveSupplement({ name: name.trim(), time, dose, color: colors[supplements.length % colors.length], fromDoctor: false })
+          void saveSupplement({ name: name.trim(), time, dose, color: colors[own.length % colors.length], fromDoctor: false })
           setName(''); setDose(''); setAdding('none')
         }}>
           <input className="text-input" placeholder="Name, z. B. Vitamin D" value={name} onChange={(e) => setName(e.target.value)} />
@@ -438,28 +484,40 @@ export function SupplementsWidget({ def, date }: WidgetProps) {
         <div className="stack" style={{ gap: 8, margin: '8px 0' }}>
           <textarea className="text-input" placeholder={'Text aus dem Arztbrief einfügen, z. B.\nVitamin D 1000 IE morgens\nMagnesium 300 mg abends'} value={doctorText} onChange={(e) => setDoctorText(e.target.value)} />
           <button type="button" className="btn-accent" onClick={async () => {
-            const items = parseDoctorNote(doctorText)
-            for (const [i, it] of items.entries()) await saveSupplement({ ...it, color: colors[(supplements.length + i) % colors.length], fromDoctor: true })
+            const parsed = parseDoctorNote(doctorText)
+            for (const [n, it] of parsed.entries()) await saveSupplement({ ...it, color: colors[(own.length + n) % colors.length], fromDoctor: true })
             setDoctorText(''); setAdding('none')
           }}>Übernehmen ({parseDoctorNote(doctorText).length})</button>
         </div>
       )}
-      {sorted.length === 0 && adding === 'none' && <p className="muted small">Noch keine Supplements angelegt.</p>}
-      <div className="supp-row">
-        {sorted.map((s) => {
-          const taken = logs.find((l) => l.data?.supplementId === s.id)
-          return (
-            <button key={s.id} type="button" className={`supp-card${taken ? ' taken' : ''}`} onClick={() => { vibrate(); void toggleSupplementTaken(s.id, date) }}
-              onContextMenu={(e) => { e.preventDefault(); if (confirm(`${s.name} löschen?`)) void deleteSupplement(s.id) }}>
-              <span className="supp-pill" style={{ background: `linear-gradient(135deg, #fff, ${s.color})` }} />
-              <span className="pill soft">{taken ? `✓ ${taken.data?.time}` : s.time}</span>
-              <strong>{s.name}</strong>
-              {s.dose && <span className="muted small">{s.dose}</span>}
-            </button>
-          )
-        })}
-      </div>
-      {sorted.length > 0 && <p className="muted small">{logs.length}/{sorted.length} genommen · Lange drücken zum Löschen</p>}
+      {items.length === 0 && adding === 'none' && (
+        <p className="muted small">Noch keine Supplements. Lege eigene an – der Plan der Fitness-App erscheint hier automatisch über den Obsidian-Sync.</p>
+      )}
+      {items.length > 0 && <div className="muted small" style={{ marginTop: 6 }}>{takenCount}/{items.length} genommen</div>}
+      {slots.map((slot) => (
+        <div key={slot}>
+          <div className="small" style={{ fontWeight: 700, marginTop: 8 }}>{slot}</div>
+          {items.filter((i) => i.slot === slot).map((i) => {
+            const taken = takenLog(i)
+            return (
+              <button key={i.key} type="button" className={`check-row${taken ? ' checked' : ''}`} onClick={() => toggle(i)}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  if (i.ownId && confirm(`${i.name} löschen?`)) void deleteSupplement(i.ownId)
+                }}>
+                <span className="hc-circle">{taken ? '✓' : ''}</span>
+                <span className="grow">
+                  {i.color && <span className="supp-dot" style={{ background: i.color }} />}
+                  <span className="check-title">{i.name}</span> <span className="muted small">{[i.dose, i.time].filter(Boolean).join(' · ')}</span>
+                  {!i.ownId && <span className="vault-badge" title="Aus dem Supplement-Plan der Fitness-App – ändern in der Fitness-App">Plan</span>}
+                </span>
+                {taken && <span className="muted small">{String(taken.data?.time ?? '')}</span>}
+              </button>
+            )
+          })}
+        </div>
+      ))}
+      {own.length > 0 && <p className="muted small" style={{ marginTop: 6 }}>Eigene Einträge: lange drücken zum Löschen</p>}
     </div>
   )
 }
