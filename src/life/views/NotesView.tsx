@@ -5,6 +5,7 @@ import { de } from 'date-fns/locale'
 import AppHeader from '../../components/AppHeader'
 import { lifeDb, type Note } from '../data/lifeDb'
 import { deleteNote, iso, saveJournal, saveNote, today } from '../data/lifeRepo'
+import VaultDocs from './VaultDocs'
 import './life-views.css'
 
 const COLORS = [null, '#f472b6', '#a78bfa', '#60a5fa', '#34d399', '#fbbf24', '#f87171']
@@ -18,17 +19,18 @@ const PROMPTS = [
 ]
 
 export default function NotesView({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const [tab, setTab] = useState<'notes' | 'journal'>('notes')
+  const [tab, setTab] = useState<'notes' | 'journal' | 'vault'>('notes')
   return (
     <div>
       <AppHeader onOpenSettings={onOpenSettings}>
-        <div className="page-title">{tab === 'notes' ? 'Notizen' : 'Tagebuch'}</div>
+        <div className="page-title">{tab === 'notes' ? 'Notizen' : tab === 'journal' ? 'Tagebuch' : 'Aus dem Vault'}</div>
       </AppHeader>
       <div className="seg" style={{ marginBottom: 16 }}>
         <button type="button" className={tab === 'notes' ? 'active' : ''} onClick={() => setTab('notes')}>Notizen</button>
         <button type="button" className={tab === 'journal' ? 'active' : ''} onClick={() => setTab('journal')}>Tagebuch</button>
+        <button type="button" className={tab === 'vault' ? 'active' : ''} onClick={() => setTab('vault')}>Vault</button>
       </div>
-      {tab === 'notes' ? <Notes /> : <Journal />}
+      {tab === 'notes' ? <Notes /> : tab === 'journal' ? <Journal /> : <VaultDocs />}
     </div>
   )
 }

@@ -41,6 +41,7 @@ import { commitSyncState, loadSyncState, type SyncState } from './syncState'
 import { CONFLICTS_DIR, DATA_PATH, LEGACY_DIR, classifyPath as classifyCorePath, conflictPath, isUnderPrefix } from './vaultPaths'
 import { applyLifePath, isLifePath, renderLifeVault } from '../../life/vault/lifeVault'
 import { classifyLifePath } from '../../life/vault/lifeVaultFormat'
+import { readExternalFiles } from '../../life/vault/externalVault'
 
 /** Verwaltet sind die Aufgaben-/Ziel-Dateien und die Life-Dateien unter `QuestDay/Life/`. */
 function classifyPath(path: string) {
@@ -138,6 +139,19 @@ async function runSyncOnce(): Promise<SyncResult> {
         listing.entries.filter((entry) => isUnderPrefix(entry.path)).map((entry) => [entry.path, entry.sha]),
       )
   const etag = listing.notModified ? state.treeEtag : listing.etag
+
+  // --- 1b. Dateien anderer Apps (Fitness-App …) nur lesen -------------------
+  try {
+    const external = await readExternalFiles(settings, repoKey, listing.notModified ? null : listing.entries)
+    result.requests += external.requests
+    result.imported += external.fetched
+    if (external.pending > 0) {
+      result.warnings.push(`${external.pending} weitere Dateien der Fitness-App folgen im nächsten Durchlauf.`)
+    }
+  } catch (err) {
+    // Fremde Dateien dürfen den eigenen Abgleich nie blockieren.
+    result.warnings.push(`Dateien der Fitness-App konnten nicht gelesen werden: ${err instanceof Error ? err.message : String(err)}`)
+  }
 
   // --- 2. Bootstrap eines neuen Geräts -------------------------------------
   const bootstrapped = await maybeBootstrap(settings, state, repoKey, remoteShas, result)

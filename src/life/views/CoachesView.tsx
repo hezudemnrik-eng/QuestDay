@@ -3,9 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { View } from '../../App'
 import AppHeader from '../../components/AppHeader'
 import { AREAS } from '../data/areas'
-import { history, loadConfigs, today } from '../data/lifeRepo'
+import { loadConfigs, today } from '../data/lifeRepo'
 import { MODULES, moduleById } from '../modules/registry'
-import { coachInsights, tipOfDay } from '../coach/coach'
+import { insightsFor, tipOfDay, type Insight } from '../coach/coach'
 import './life-views.css'
 
 const COACH_NAMES: Record<string, string> = {
@@ -20,11 +20,11 @@ export default function CoachesView({ onOpenSettings, onNavigate }: { onOpenSett
   const configs = useLiveQuery(() => loadConfigs(), []) ?? []
   const enabled = configs.filter((c) => c.enabled)
   const report = useLiveQuery(async () => {
-    const out: { moduleId: string; insights: ReturnType<typeof coachInsights> }[] = []
+    const out: { moduleId: string; insights: Insight[] }[] = []
     for (const c of enabled) {
       const def = moduleById(c.moduleId)
       if (!def || (area && def.area !== area)) continue
-      out.push({ moduleId: c.moduleId, insights: coachInsights(def, await history(c.moduleId, date, 14), c.goal) })
+      out.push({ moduleId: c.moduleId, insights: await insightsFor(def, c, date) })
     }
     return out
   }, [area, enabled.map((c) => c.moduleId + c.goal).join()])

@@ -4,8 +4,10 @@ import type { ModuleConfig } from '../data/lifeDb'
 import { STATUS_LABEL, dayValue, progressOf, statusOf, toggleHabit, updateConfig } from '../data/lifeRepo'
 import { uid } from '../data/lifeDb'
 import { useDayLogs, useHabitChecks, useHistory, vibrate } from '../hooks'
-import { coachInsights, tipOfDay } from '../coach/coach'
+import { insightsFor, tipOfDay } from '../coach/coach'
+import { useLiveQuery } from 'dexie-react-hooks'
 import Sparkline from './Sparkline'
+import { FitnessSupplementsWidget, NutritionWidget, TrainingWidget, WeightWidget } from './FitnessWidgets'
 import {
   BreathWidget,
   CounterWidget,
@@ -36,6 +38,10 @@ const BODY: Record<ModuleDef['kind'], (p: WidgetProps) => ReactNode> = {
   people: PeopleWidget,
   cycle: CycleWidget,
   gratitude: GratitudeWidget,
+  fitnessNutrition: NutritionWidget,
+  fitnessTraining: TrainingWidget,
+  fitnessWeight: WeightWidget,
+  fitnessSupplements: FitnessSupplementsWidget,
 }
 
 interface Props {
@@ -51,6 +57,7 @@ export default function ModuleCard({ def, config, date }: Props) {
   const logs = useDayLogs(def.id, date)
   const checks = useHabitChecks(def.id, date)
   const hist = useHistory(def.id, date, panel === 'coach' ? 14 : 7)
+  const insights = useLiveQuery(() => (panel === 'coach' ? insightsFor(def, config, date) : Promise.resolve([])), [panel, def.id, config.goal, date])
   const value = dayValue(def, logs)
   const progress = progressOf(def, config.goal, value)
   const status = statusOf(def, progress, value, config.goal)
@@ -58,14 +65,15 @@ export default function ModuleCard({ def, config, date }: Props) {
   const checkedIds = new Set(checks.map((c) => c.habitId))
   const open = config.habits.filter((h) => !checkedIds.has(h.id))
   const done = config.habits.filter((h) => checkedIds.has(h.id))
-  const showStatus = !['supplements', 'people', 'cycle', 'streak', 'breath'].includes(def.kind)
+  const fromVault = def.kind.startsWith('fitness')
+  const showStatus = !fromVault && !['supplements', 'people', 'cycle', 'streak', 'breath'].includes(def.kind)
   const compact = config.size === 'compact'
 
   return (
     <section className={`glass module-card kind-${def.kind}${compact ? ' compact' : ''}`}>
       <header className="module-head">
         <span className="module-icon">{def.icon}</span>
-        <h3 className="grow">{def.title}</h3>
+        <h3 className="grow">{def.title}{fromVault && <span className="vault-badge" title="Aus der Fitness-App über den Obsidian-Vault">Vault</span>}</h3>
         <button type="button" className="pill accent" onClick={() => setPanel(panel === 'coach' ? 'none' : 'coach')}>✦ Coach</button>
         <button type="button" className="icon-btn" aria-label="Verlauf" onClick={() => setPanel(panel === 'history' ? 'none' : 'history')}>📈</button>
         <button type="button" className="icon-btn" aria-label="Moduleinstellungen" onClick={() => setPanel(panel === 'settings' ? 'none' : 'settings')}>⋯</button>
@@ -82,7 +90,7 @@ export default function ModuleCard({ def, config, date }: Props) {
       {panel === 'coach' && (
         <div className="glass inner coach-panel">
           <div className="small" style={{ fontWeight: 700, marginBottom: 6 }}>✦ {def.title}-Coach</div>
-          {(hist ? coachInsights(def, hist, config.goal) : []).map((i, n) => (
+          {(insights ?? []).map((i, n) => (
             <div key={n} className="coach-line"><span>{i.icon}</span><span>{i.text}</span></div>
           ))}
           <div className="coach-line"><span>💡</span><span>{tipOfDay(def, date)}</span></div>

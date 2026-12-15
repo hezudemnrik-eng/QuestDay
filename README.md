@@ -136,6 +136,25 @@ Vergangene Tagesdateien sind **eingefroren**: Sie zeigen nur, was an diesem Tag 
 anstand oder erledigt wurde. Eine neu angelegte tägliche Aufgabe schreibt deshalb nicht die
 gesamte Vergangenheit um. In die Zukunft reicht der Vorlauf zwei Wochen.
 
+### Daten der Fitness-App (nur lesen)
+
+Liegen im selben Repo Dateien der Fitness-App, **liest** QuestDay sie mit – geschrieben, geändert
+oder gelöscht werden sie nie, die Fitness-App bleibt die Autorität.
+
+| Typ (`typ:` im Frontmatter) | Wo es in QuestDay erscheint |
+|---|---|
+| `ernaehrung` (Tages-Logs) | Tracker „Ernährung“: kcal-Ring, Makros, Mahlzeiten, Coach-Auswertung, Wochenrückblick |
+| `training` | Tracker „Training“: letzte Einheit, Sätze, Vergleich zur vorigen Einheit, Trainings pro Woche |
+| `gewicht` | Tracker „Gewicht & KFA“: Verlauf, 7-Tage-Schnitt, Abstand zum Zielgewicht |
+| `supplemente` | Tracker „Supplement-Plan“: Plan nach Uhrzeit, abhaken (nur in QuestDay) |
+| `athlet` | Profil unter „Ich“, Name in der Begrüßung, optional die Akzentfarbe der Fitness-App |
+| Pläne, Rezepte, Berichte, Auswertungen, Fragebögen, Datenbanken | Notizen → Tab **Vault**: durchsuchbar, Markdown-Ansicht |
+
+Gelesen werden alle `.md`-Dateien außerhalb von `QuestDay/`, `99-Archiv/`, `App/`, `scripts/`
+und versteckten Ordnern. Pro Durchlauf lädt die App nur Dateien, deren Version sich geändert hat
+(höchstens 400, der Rest folgt im nächsten Durchlauf); im Repo gelöschte Dateien verschwinden
+auch aus der App. Ändert sich nichts, bleibt es bei der einen Auflistungs-Anfrage.
+
 ### Neues Gerät einrichten
 
 Sync im neuen Gerät mit demselben Repo einrichten – ist die lokale Datenbank leer, stellt der

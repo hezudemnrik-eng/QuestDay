@@ -14,6 +14,7 @@ import type { Task } from '../../types/task'
 import { lifeDb } from '../data/lifeDb'
 import { iso, today, weekStartOf } from '../data/lifeRepo'
 import { useNow } from '../hooks'
+import { nutritionRange, trainingsRange, weightRows } from '../vault/fitnessData'
 import './life-views.css'
 
 const START_HOUR = 6
@@ -214,11 +215,20 @@ function WeekReview({ days }: { days: string[] }) {
       for (const t of tasks) if (await isTaskDoneOnDate(t, d)) tasksDone++
     }
     const checkin = await lifeDb.checkins.get(from)
+    const food = (await nutritionRange(from, to)).filter((n) => n.kcal != null)
+    const trainings = await trainingsRange(from, to)
+    const weights = (await weightRows()).filter((r) => r.weight != null)
+    const wIn = weights.filter((r) => r.date >= from && r.date <= to)
+    const wBefore = weights.filter((r) => r.date < from).at(-1)
     const habitChecks = await lifeDb.habitChecks.where('date').between(from, to, true, true).count()
     return {
       tasksDone, tasksTotal, sleepAvg, water: sum('water'), steps: sum('steps'), workout: sum('workout'),
       reading: sum('reading'), focus: sum('focus'), mood: moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : null,
       checkin, habitChecks,
+      kcalAvg: food.length ? food.reduce((s, n) => s + n.kcal!, 0) / food.length : null,
+      proteinAvg: food.length ? food.reduce((s, n) => s + (n.protein ?? 0), 0) / food.length : null,
+      trainings: trainings.length,
+      weightDelta: wIn.length && wBefore ? wIn.at(-1)!.weight! - wBefore.weight! : null,
     }
   }, [days.join()])
   if (!stats) return null
@@ -232,6 +242,10 @@ function WeekReview({ days }: { days: string[] }) {
     ['🎯', `${stats.focus} Min`, 'Fokus'],
     ['🙂', stats.mood ? stats.mood.toFixed(1) : '–', 'Ø Stimmung'],
     ['🔁', `${stats.habitChecks}`, 'Gewohnheiten'],
+    ['🍽️', stats.kcalAvg != null ? `${Math.round(stats.kcalAvg)}` : '–', 'Ø kcal (Vault)'],
+    ['🥩', stats.proteinAvg != null ? `${Math.round(stats.proteinAvg)} g` : '–', 'Ø Protein (Vault)'],
+    ['🏋️', `${stats.trainings}`, 'Trainings (Vault)'],
+    ['⚖️', stats.weightDelta != null ? `${stats.weightDelta > 0 ? '+' : ''}${stats.weightDelta.toFixed(1).replace('.', ',')} kg` : '–', 'Gewicht (Vault)'],
   ]
   return (
     <div className="stack">

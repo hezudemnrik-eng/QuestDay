@@ -15,6 +15,10 @@ export type ModuleKind =
   | 'cycle'
   | 'gratitude'
   | 'breath'
+  | 'fitnessNutrition'
+  | 'fitnessTraining'
+  | 'fitnessWeight'
+  | 'fitnessSupplements'
 
 export interface ModuleDef {
   id: string
@@ -46,6 +50,31 @@ export interface ModuleDef {
 const MOOD = ['😞', '😕', '😐', '🙂', '😄']
 
 export const MODULES: ModuleDef[] = [
+  // ——— Aus der Fitness-App (nur lesend aus dem Obsidian-Vault) ———
+  {
+    id: 'fit-nutrition', title: 'Ernährung', icon: '🍽️', area: 'food', kind: 'fitnessNutrition', unit: 'kcal',
+    description: 'Aus der Fitness-App: Kalorien, Makros und Mahlzeiten des Tages (Vault: 40-Ernaehrung/Log).',
+    tips: ['Protein auf 3–4 Mahlzeiten verteilen hält länger satt.', 'Ein Defizit von 300–500 kcal ist nachhaltig.'],
+    defaultEnabled: true,
+  },
+  {
+    id: 'fit-training', title: 'Training', icon: '🏋️', area: 'body', kind: 'fitnessTraining', unit: 'Sätze',
+    description: 'Aus der Fitness-App: Plan, Übungen, Sätze, Gewichte (Vault: 20-Fitness/Training).',
+    tips: ['Progression Übung für Übung vergleichen – nicht über das Gesamtvolumen.', 'Technik vor Gewicht.'],
+    defaultEnabled: true,
+  },
+  {
+    id: 'fit-weight', title: 'Gewicht & KFA', icon: '⚖️', area: 'body', kind: 'fitnessWeight', unit: 'kg', decimals: 1,
+    description: 'Aus der Fitness-App: Gewicht, Körperfett und Maße (Vault: 20-Fitness/Gewicht.md).',
+    tips: ['Wochendurchschnitte sind aussagekräftiger als einzelne Tage.'],
+    defaultEnabled: true,
+  },
+  {
+    id: 'fit-supplements', title: 'Supplement-Plan', icon: '💊', area: 'food', kind: 'fitnessSupplements',
+    description: 'Aus der Fitness-App: Supplement-Plan zum Abhaken (Vault: 20-Fitness/Supplemente.md).',
+    tips: ['Kreatin wirkt durch tägliche Einnahme, der Zeitpunkt ist zweitrangig.'],
+    defaultEnabled: true,
+  },
   // ——— Schlaf ———
   {
     id: 'sleep', title: 'Schlaf', icon: '🌙', area: 'sleep', kind: 'sleep', unit: 'h', goal: 8, decimals: 1,

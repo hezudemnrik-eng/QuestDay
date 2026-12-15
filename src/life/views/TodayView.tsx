@@ -20,6 +20,7 @@ import { MODULES, moduleById } from '../modules/registry'
 import { quoteOfDay } from '../data/quotes'
 import ModuleCard from '../widgets/ModuleCard'
 import CheckinSheet from './CheckinSheet'
+import { athlete } from '../vault/fitnessData'
 import './life-views.css'
 
 interface Props {
@@ -61,7 +62,9 @@ export default function TodayView({ onOpenSettings, onNavigate }: Props) {
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [checkinOpen, setCheckinOpen] = useState(false)
   const { completeTaskOn, uncompleteTaskOn } = useCompleteTask()
-  const { profileName } = useTheme()
+  const { profileName: ownName } = useTheme()
+  const ath = useLiveQuery(() => athlete(), [])
+  const profileName = ownName || ath?.name || ''
   const isToday = date === today()
 
   const items = useLiveQuery(async () => {

@@ -584,3 +584,42 @@ describe('runSync – Life-Daten im Vault', () => {
     expect(github.files.get('QuestDay/Life/life-data.json')).toContain(`logs:${log.id}`)
   })
 })
+
+describe('runSync – Dateien der Fitness-App (nur lesen)', () => {
+  const LOG = '40-Ernaehrung/Log/2026-12-14.md'
+  const log = (kcal: number) =>
+    `---\ntyp: ernaehrung\ndatum: 2026-12-14\nkalorien: ${kcal}\nprotein_g: 100\nziel_kalorien: 2000\n---\n\n### Frühstück\n- Haferflocken – 50g (176 kcal)\n`
+
+  it('liest fremde Dateien ein, schreibt sie nie und läuft danach leer', async () => {
+    github.files.set(LOG, log(1500))
+    github.files.set('20-Fitness/Training/2026-12-14.md', '---\ntyp: training\ndatum: 2026-12-14\nplan: Push\n---\n\n### Bankdrücken\n- [x] Satz 1 · 8 Wdh. · 60 kg\n')
+    github.files.set('99-Archiv/alt.md', '# alt')
+    await runSync()
+
+    const doc = await lifeDb.vaultDocs.get(LOG)
+    expect(doc?.parsed).toMatchObject({ kind: 'nutrition', data: { kcal: 1500, goalKcal: 2000 } })
+    expect((await lifeDb.vaultDocs.get('20-Fitness/Training/2026-12-14.md'))?.parsed.kind).toBe('training')
+    expect(await lifeDb.vaultDocs.get('99-Archiv/alt.md')).toBeUndefined()
+    expect(github.files.get(LOG)).toBe(log(1500))
+
+    github.reset()
+    await runSync()
+    expect(github.requestCount).toBe(1)
+    expect(github.commits).toBe(0)
+  })
+
+  it('übernimmt Änderungen und Löschungen der Fitness-App', async () => {
+    github.files.set(LOG, log(1500))
+    await runSync()
+    github.files.set(LOG, log(1900))
+    github.touch()
+    await runSync()
+    expect((await lifeDb.vaultDocs.get(LOG))?.parsed).toMatchObject({ data: { kcal: 1900 } })
+    expect(github.files.get(LOG)).toBe(log(1900))
+
+    github.files.delete(LOG)
+    github.touch()
+    await runSync()
+    expect(await lifeDb.vaultDocs.get(LOG)).toBeUndefined()
+  })
+})
