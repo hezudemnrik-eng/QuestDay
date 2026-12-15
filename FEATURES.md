@@ -143,6 +143,12 @@
 143. Sichere Markdown-Ansicht mit Tabellen, Checklisten und Zitaten
 144. Verlaufs-Diagramme der Fitness-Tracker speisen sich direkt aus den Vault-Daten
 
+## Bedienung & Design
+
+145. Speichern-Knopf zusätzlich oben im Formular – auch bei offener Tastatur erreichbar
+146. Formulare passen sich der sichtbaren Fläche über der iOS-Tastatur an
+147. Aufgaben, Ziele, Planer, Statistik, Einstellungen und alle Formulare im Glas-Design mit Akzentfarbe
+
 ## Weiterhin vorhanden
 
 Einmalige, wiederkehrende Aufgaben und Termine, Kategorien, Ziele mit Teilschritten und Archiv,
