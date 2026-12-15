@@ -125,6 +125,24 @@
 128. Lösch-Marker: Gelöschtes kommt nicht von einem anderen Gerät zurück
 129. Neues Gerät übernimmt die Life-Daten beim ersten Abgleich automatisch
 
+## Daten der Fitness-App (aus dem Vault, nur lesen)
+
+130. Alle Dateien der Fitness-App im Vault werden mitgelesen – nie geschrieben
+131. Nur geänderte Dateien werden geladen, gelöschte verschwinden auch in der App
+132. Tracker „Ernährung“: kcal-Ring gegen Tagesziel, Protein/Kohlenhydrate/Fett, Mahlzeiten aufklappbar
+133. Tracker „Training“: letzte Einheit mit Übungen und Sätzen, Trainings pro Woche
+134. Übungsvergleich zur vorherigen Einheit derselben Übung (gesteigert/schwächer)
+135. Tracker „Gewicht & KFA“: aktueller Wert, 7-Tage-Schnitt, Verlauf, 7-/30-Tage-Veränderung
+136. Tracker „Supplement-Plan“: Plan der Fitness-App nach Uhrzeit, in QuestDay abhakbar
+137. Coach-Auswertungen für Ernährung, Training, Gewicht und Supplement-Treue
+138. Prognose bis zum Zielgewicht beim aktuellen Tempo
+139. Wochenrückblick mit Ø kcal, Ø Protein, Anzahl Trainings und Gewichtsveränderung
+140. Athletenprofil unter „Ich“ (Gewicht, Ziel, Kalorien, Protein, FFMI, Umsatz, Phase)
+141. Akzentfarbe der Fitness-App mit einem Tipp übernehmen
+142. Notizen → Tab „Vault“: Pläne, Rezepte, Berichte, Auswertungen durchsuchen und lesen
+143. Sichere Markdown-Ansicht mit Tabellen, Checklisten und Zitaten
+144. Verlaufs-Diagramme der Fitness-Tracker speisen sich direkt aus den Vault-Daten
+
 ## Weiterhin vorhanden
 
 Einmalige, wiederkehrende Aufgaben und Termine, Kategorien, Ziele mit Teilschritten und Archiv,

@@ -126,6 +126,9 @@ export interface Tombstone {
   at: string
 }
 
+export type { ExternalDoc } from '../vault/fitnessFormat'
+import type { ExternalDoc } from '../vault/fitnessFormat'
+
 class LifeDB extends Dexie {
   logs!: Table<LogEntry, string>
   moduleConfigs!: Table<ModuleConfig, string>
@@ -140,6 +143,8 @@ class LifeDB extends Dexie {
   yearPlans!: Table<YearPlan, number>
   medals!: Table<MedalEarned, string>
   tombstones!: Table<Tombstone, string>
+  /** Nur gelesen: Dateien der Fitness-App aus dem Vault (Ernährung, Training, Gewicht …). */
+  vaultDocs!: Table<ExternalDoc, string>
 
   constructor() {
     // Eigene Datenbank, damit der Obsidian-Sync der Aufgaben/Ziele unberührt bleibt.
@@ -159,6 +164,7 @@ class LifeDB extends Dexie {
       medals: 'id, moduleId, date',
     })
     this.version(2).stores({ tombstones: 'key' })
+    this.version(3).stores({ vaultDocs: 'path, typ, date, [typ+date]' })
   }
 }
 

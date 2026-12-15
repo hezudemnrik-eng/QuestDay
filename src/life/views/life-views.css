@@ -68,3 +68,21 @@
 .achievement.ok { opacity: 1; filter: none; }
 .achievement span { font-size: 26px; }
 .achievement small { font-size: 9px; line-height: 1.2; }
+
+.markdown { font-size: 14px; line-height: 1.55; }
+.markdown p { margin: 0 0 10px; }
+.markdown .md-h { margin: 16px 0 8px; }
+.markdown h2.md-h { font-size: 20px; }
+.markdown h3.md-h { font-size: 17px; }
+.markdown h4.md-h { font-size: 15px; }
+.markdown ul, .markdown ol { margin: 0 0 10px; padding-left: 20px; }
+.markdown li.md-task { list-style: none; margin-left: -20px; display: flex; gap: 8px; align-items: baseline; }
+.md-check { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--color-text-secondary); font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.md-check.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.markdown blockquote { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--color-primary); background: color-mix(in srgb, var(--color-primary) 10%, transparent); border-radius: 0 10px 10px 0; }
+.markdown code { background: color-mix(in srgb, var(--color-text) 10%, transparent); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+.markdown .md-link { color: var(--color-primary); }
+.md-table-wrap { overflow-x: auto; margin: 0 0 12px; }
+.md-table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.md-table th, .md-table td { border-bottom: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent); padding: 6px 8px; text-align: left; white-space: nowrap; }
+.md-table th { font-weight: 700; color: var(--color-text-secondary); }

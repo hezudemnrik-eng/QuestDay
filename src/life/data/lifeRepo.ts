@@ -2,6 +2,7 @@ import { addDays, format, parseISO, differenceInCalendarDays, startOfWeek } from
 import { triggerAutoSync } from '../../features/obsidianSync/syncScheduler'
 import { asciiSlug } from '../../features/obsidianSync/canonical'
 import { MODULES, MEDAL_STEPS, moduleById, type ModuleDef } from '../modules/registry'
+import { fitnessHistory } from '../vault/fitnessData'
 import {
   lifeDb,
   uid,
@@ -135,6 +136,7 @@ export function dayValue(def: ModuleDef, logs: LogEntry[]): number | null {
 export async function history(moduleId: string, endDate: string, days: number): Promise<{ date: string; value: number | null }[]> {
   const def = moduleById(moduleId)
   if (!def) return []
+  if (def.kind.startsWith('fitness')) return fitnessHistory(def.kind, endDate, days)
   const start = iso(addDays(parseISO(endDate), -(days - 1)))
   const logs = await lifeDb.logs.where('moduleId').equals(moduleId).filter((l) => l.date >= start && l.date <= endDate).toArray()
   const byDate = new Map<string, LogEntry[]>()

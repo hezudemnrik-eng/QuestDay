@@ -67,3 +67,95 @@ export function tipOfDay(def: ModuleDef, date: string): string {
   const n = Number(date.replace(/-/g, '')) % Math.max(1, def.tips.length)
   return def.tips[n] ?? ''
 }
+
+// ——— Coach für die Daten der Fitness-App ———
+
+async function fitnessInsights(def: ModuleDef, date: string): Promise<Insight[]> {
+  const { addDays, format, parseISO, differenceInCalendarDays } = await import('date-fns')
+  const iso = (d: Date) => format(d, 'yyyy-MM-dd')
+  const data = await import('../vault/fitnessData')
+  const out: Insight[] = []
+  const from7 = iso(addDays(parseISO(date), -6))
+  const from14 = iso(addDays(parseISO(date), -13))
+
+  if (def.kind === 'fitnessNutrition') {
+    const days = await data.nutritionRange(from7, date)
+    if (!days.length) return [{ icon: '👋', text: 'Diese Woche noch keine Ernährungs-Logs aus der Fitness-App.' }]
+    const kcal = days.filter((d) => d.kcal != null).map((d) => d.kcal!)
+    const goal = days.at(-1)!.goalKcal
+    const prot = days.filter((d) => d.protein != null).map((d) => d.protein!)
+    const goalP = days.at(-1)!.goalProtein
+    out.push({ icon: '📅', text: `${days.length} von 7 Tagen geloggt.` })
+    out.push({ icon: '🔥', text: `Ø ${fmt(avg(kcal))} kcal${goal ? ` bei einem Ziel von ${fmt(goal)} (${avg(kcal) > goal ? '+' : ''}${fmt(avg(kcal) - goal)})` : ''}.` })
+    if (goal) {
+      const hit = kcal.filter((k) => Math.abs(k - goal) <= goal * 0.1).length
+      out.push({ icon: '🎯', text: `${hit} von ${kcal.length} Tagen im Zielkorridor ±10 %.` })
+    }
+    if (goalP && prot.length) {
+      const pAvg = avg(prot)
+      out.push({ icon: '🥩', text: `Ø ${fmt(pAvg)} g Protein (${Math.round((pAvg / goalP) * 100)} % vom Ziel).${pAvg < goalP * 0.85 ? ' Ein Shake oder Skyr am Abend schließt die Lücke.' : ''}` })
+    }
+  }
+
+  if (def.kind === 'fitnessTraining') {
+    const all = await data.allTrainings()
+    if (!all.length) return [{ icon: '👋', text: 'Noch keine Trainings aus der Fitness-App.' }]
+    const last7 = all.filter((t) => t.date >= from7 && t.date <= date).length
+    const prev7 = all.filter((t) => t.date >= from14 && t.date < from7).length
+    out.push({ icon: '📅', text: `${last7} Training${last7 === 1 ? '' : 's'} in den letzten 7 Tagen (davor ${prev7}).` })
+    const last = all.filter((t) => t.date <= date).at(-1)
+    if (last) {
+      const gap = differenceInCalendarDays(parseISO(date), parseISO(last.date))
+      if (gap >= 4) out.push({ icon: '⏰', text: `Letztes Training vor ${gap} Tagen (${last.plan ?? 'ohne Plan'}).` })
+      // Übung für Übung gegen das letzte Mal derselben Übung
+      let up = 0
+      let down = 0
+      const ups: string[] = []
+      for (const e of last.exercises) {
+        const prev = [...all].reverse().find((t) => t.date < last.date && t.exercises.some((x) => x.name === e.name))
+        const a = data.topSet(e)
+        const b = prev ? data.topSet(prev.exercises.find((x) => x.name === e.name)!) : null
+        if (!a || !b) continue
+        const delta = (a.kg ?? 0) - (b.kg ?? 0) || (a.reps ?? 0) - (b.reps ?? 0)
+        if (delta > 0) { up++; ups.push(e.name) } else if (delta < 0) down++
+      }
+      if (up + down > 0) out.push({ icon: '📈', text: `Letzte Einheit: ${up} Übung${up === 1 ? '' : 'en'} gesteigert, ${down} schwächer${ups.length ? ` – stark bei ${ups.slice(0, 2).join(', ')}` : ''}.` })
+    }
+  }
+
+  if (def.kind === 'fitnessWeight') {
+    const rows = (await data.weightRows()).filter((r) => r.weight != null && r.date <= date)
+    if (rows.length < 2) return [{ icon: '👋', text: 'Noch zu wenige Gewichtseinträge für einen Trend.' }]
+    const w7 = rows.filter((r) => r.date >= from7).map((r) => r.weight!)
+    const wPrev = rows.filter((r) => r.date >= from14 && r.date < from7).map((r) => r.weight!)
+    if (w7.length && wPrev.length) {
+      const diff = avg(w7) - avg(wPrev)
+      out.push({ icon: diff <= 0 ? '📉' : '📈', text: `Wochenschnitt ${fmt(avg(w7))} kg (${diff > 0 ? '+' : ''}${diff.toFixed(2).replace('.', ',')} kg zur Vorwoche).` })
+    }
+    const ath = await data.athlete()
+    const target = ath?.zielgewicht_kg ? Number(ath.zielgewicht_kg) : null
+    if (target && w7.length) {
+      const rest = avg(w7) - target
+      const first = rows.find((r) => r.date >= iso(addDays(parseISO(date), -28)))
+      const rate = first ? (first.weight! - rows.at(-1)!.weight!) / 4 : 0
+      out.push({ icon: '🎯', text: rest <= 0 ? `Zielgewicht ${fmt(target)} kg erreicht!` : `Noch ${rest.toFixed(1).replace('.', ',')} kg bis ${fmt(target)} kg${rate > 0.05 ? ` – bei aktuellem Tempo in ca. ${Math.ceil(rest / rate)} Wochen` : ''}.` })
+    }
+    const bf = rows.filter((r) => r.bodyFat != null)
+    if (bf.length >= 2) out.push({ icon: '🧬', text: `KFA ${fmt(bf.at(-1)!.bodyFat!)} % (vorher ${fmt(bf.at(-2)!.bodyFat!)} %).` })
+  }
+
+  if (def.kind === 'fitnessSupplements') {
+    const plan = await data.supplementPlan()
+    const hist = await data.fitnessHistory(def.kind, date, 7)
+    const days = hist.filter((h) => (h.value ?? 0) > 0).length
+    out.push({ icon: '💊', text: `${plan.length} Supplemente im Plan, an ${days} von 7 Tagen abgehakt.` })
+  }
+  return out
+}
+
+/** Hinweise für ein Modul – Fitness-Module aus dem Vault, alle anderen aus den eigenen Einträgen. */
+export async function insightsFor(def: ModuleDef, config: { goal: number | null }, date: string): Promise<Insight[]> {
+  if (def.kind.startsWith('fitness')) return fitnessInsights(def, date)
+  const { history } = await import('../data/lifeRepo')
+  return coachInsights(def, await history(def.id, date, 14), config.goal)
+}
