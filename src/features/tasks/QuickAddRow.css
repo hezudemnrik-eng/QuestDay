@@ -1,31 +1,27 @@
-.quick-add {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
+.quick-add-wrap { margin-bottom: 16px; }
+.quick-add { display: flex; gap: 8px; }
 .quick-add input {
   flex: 1;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: 11px 14px;
-  background: var(--color-surface);
+  min-width: 0;
+  border: 1px solid var(--glass-border, var(--color-border));
+  border-radius: 999px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   color: var(--color-text);
+  backdrop-filter: blur(16px);
 }
-
 .quick-add button {
   flex-shrink: 0;
-  width: 44px;
+  width: 46px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-primary);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2, var(--color-primary)));
   color: #fff;
   -webkit-tap-highlight-color: transparent;
 }
-
-.quick-add button:disabled {
-  opacity: 0.4;
-}
+.quick-add button:disabled { opacity: 0.4; }
+.quick-add-preview { font-size: 12px; color: var(--color-text-secondary); padding: 6px 16px 0; }
+.quick-add-chips { margin-top: 10px; }

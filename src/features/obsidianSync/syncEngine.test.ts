@@ -8,6 +8,8 @@ import { getSyncSettings, repoKeyOf, saveSyncSettings } from './settings'
 import { clearSyncState, commitSyncState, emptySyncState } from './syncState'
 import { todayISODate } from '../../utils/dateUtils'
 import { CATEGORIES, oneOff, recurring } from '../../test/fixtures'
+import { lifeDb } from '../../life/data/lifeDb'
+import { addLog, saveNote, saveJournal, deleteLog } from '../../life/data/lifeRepo'
 
 /**
  * Ein Fake-GitHub, das gerade genug kann, um die Zusagen des Verfahrens zu prüfen:
@@ -125,6 +127,7 @@ async function resetDb(): Promise<void> {
     db.goalCycleCompletions.clear(),
     db.subStepCycleCompletions.clear(),
     db.categories.clear(),
+    ...lifeDb.tables.map((t) => t.clear()),
   ])
   await db.categories.bulkPut(CATEGORIES)
 }
@@ -497,5 +500,87 @@ describe('renderVault gegen das Repo', () => {
     for (const [path, content] of rendered.files) {
       expect(github.files.get(path)).toBe(content)
     }
+  })
+})
+
+describe('runSync – Life-Daten im Vault', () => {
+  it('schreibt Tracker, Notizen und Tagebuch nach QuestDay/Life und läuft danach leer', async () => {
+    await addLog('water', '2026-12-14', 2)
+    await saveNote({ title: 'Ideen 2027', body: 'Mehr lesen' })
+    await saveJournal('2026-12-14', { text: 'Schöner Tag', gratitude: ['Kaffee mit Lea'], mood: 4 })
+    await runSync()
+
+    const paths = [...github.files.keys()]
+    expect(paths).toContain('QuestDay/Life/life-data.json')
+    expect(paths.some((p) => p.startsWith('QuestDay/Life/Notizen/ideen-2027-'))).toBe(true)
+    const day = github.files.get('QuestDay/Life/Tage/2026-12-14.md')!
+    expect(day).toContain('- Kaffee mit Lea')
+    expect(day).toContain('Essen & Wasser: 2 Gläser')
+
+    github.reset()
+    await runSync()
+    expect(github.requestCount).toBe(1)
+    expect(github.commits).toBe(0)
+  })
+
+  it('übernimmt in Obsidian bearbeitete Notizen und Tagebuch-Einträge', async () => {
+    const note = await saveNote({ title: 'Einkauf', body: 'Milch' })
+    await saveJournal('2026-12-14', { text: 'Alt', gratitude: [], mood: 2 })
+    await runSync()
+
+    github.files.set(note.vaultPath!, github.files.get(note.vaultPath!)!.replace('Milch', 'Milch\nBrot'))
+    const dayPath = 'QuestDay/Life/Tage/2026-12-14.md'
+    github.files.set(
+      dayPath,
+      github.files.get(dayPath)!.replace('stimmung: 2', 'stimmung: 5').replace('## Tagebuch\nAlt', '## Tagebuch\nNeu'),
+    )
+    github.touch()
+    await runSync()
+
+    expect((await lifeDb.notes.get(note.id))!.body).toBe('Milch\nBrot')
+    const journal = await lifeDb.journal.get('2026-12-14')
+    expect(journal!.mood).toBe(5)
+    expect(journal!.text).toBe('Neu')
+  })
+
+  it('macht aus einer in Obsidian angelegten Datei eine Notiz – ohne Dublette', async () => {
+    await runSync()
+    github.files.set('QuestDay/Life/Notizen/reiseplan.md', '# Reiseplan\n\nLissabon im Mai\n')
+    github.touch()
+    await runSync()
+
+    const notes = await lifeDb.notes.toArray()
+    expect(notes).toHaveLength(1)
+    expect(notes[0].title).toBe('Reiseplan')
+    expect([...github.files.keys()].filter((p) => p.startsWith('QuestDay/Life/Notizen/'))).toEqual([
+      'QuestDay/Life/Notizen/reiseplan.md',
+    ])
+
+    github.reset()
+    await runSync()
+    expect(github.commits).toBe(0)
+  })
+
+  it('übernimmt Lösch-Marker anderer Geräte, statt Gelöschtes zurückzuholen', async () => {
+    const log = await addLog('reading', '2026-12-14', 10)
+    await runSync()
+    // Anderes Gerät: Eintrag gelöscht -> JSON mit Lösch-Marker im Repo.
+    const json = JSON.parse(github.files.get('QuestDay/Life/life-data.json')!)
+    json.logs = []
+    json.tombstones = [{ key: `logs:${log.id}`, at: '2026-12-14T10:00:00.000Z' }]
+    github.files.set('QuestDay/Life/life-data.json', JSON.stringify(json))
+    github.touch()
+    await runSync()
+
+    expect(await lifeDb.logs.get(log.id)).toBeUndefined()
+    expect(github.files.get('QuestDay/Life/life-data.json')).not.toContain(`"id": "${log.id}"`)
+  })
+
+  it('schickt lokal Gelöschtes als Lösch-Marker mit', async () => {
+    const log = await addLog('steps', '2026-12-14', 1000)
+    await runSync()
+    await deleteLog(log.id)
+    await runSync()
+    expect(github.files.get('QuestDay/Life/life-data.json')).toContain(`logs:${log.id}`)
   })
 })
