@@ -146,7 +146,7 @@ oder gelöscht werden sie nie, die Fitness-App bleibt die Autorität.
 | `ernaehrung` (Tages-Logs) | Tracker „Ernährung“: kcal-Ring, Makros, Mahlzeiten, Coach-Auswertung, Wochenrückblick |
 | `training` | Tracker „Training“: letzte Einheit, Sätze, Vergleich zur vorigen Einheit, Trainings pro Woche |
 | `gewicht` | Tracker „Gewicht & KFA“: Verlauf, 7-Tage-Schnitt, Abstand zum Zielgewicht |
-| `supplemente` | Tracker „Supplement-Plan“: Plan nach Uhrzeit, abhaken (nur in QuestDay) |
+| `supplemente` | Tracker „Supplements“: Plan der Fitness-App zusammen mit deinen eigenen Supplements, nach Uhrzeit, abhaken (nur in QuestDay) |
 | `athlet` | Profil unter „Ich“, Name in der Begrüßung, optional die Akzentfarbe der Fitness-App |
 | Pläne, Rezepte, Berichte, Auswertungen, Fragebögen, Datenbanken | Notizen → Tab **Vault**: durchsuchbar, Markdown-Ansicht |
 

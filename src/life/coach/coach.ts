@@ -144,12 +144,6 @@ async function fitnessInsights(def: ModuleDef, date: string): Promise<Insight[]>
     if (bf.length >= 2) out.push({ icon: '🧬', text: `KFA ${fmt(bf.at(-1)!.bodyFat!)} % (vorher ${fmt(bf.at(-2)!.bodyFat!)} %).` })
   }
 
-  if (def.kind === 'fitnessSupplements') {
-    const plan = await data.supplementPlan()
-    const hist = await data.fitnessHistory(def.kind, date, 7)
-    const days = hist.filter((h) => (h.value ?? 0) > 0).length
-    out.push({ icon: '💊', text: `${plan.length} Supplemente im Plan, an ${days} von 7 Tagen abgehakt.` })
-  }
   return out
 }
 
@@ -157,5 +151,10 @@ async function fitnessInsights(def: ModuleDef, date: string): Promise<Insight[]>
 export async function insightsFor(def: ModuleDef, config: { goal: number | null }, date: string): Promise<Insight[]> {
   if (def.kind.startsWith('fitness')) return fitnessInsights(def, date)
   const { history } = await import('../data/lifeRepo')
-  return coachInsights(def, await history(def.id, date, 14), config.goal)
+  const out = coachInsights(def, await history(def.id, date, 14), config.goal)
+  if (def.kind === 'supplements') {
+    const plan = await (await import('../vault/fitnessData')).supplementPlan()
+    if (plan.length) out.unshift({ icon: '💊', text: `${plan.length} Supplemente aus dem Plan der Fitness-App – in derselben Liste abhakbar.` })
+  }
+  return out
 }

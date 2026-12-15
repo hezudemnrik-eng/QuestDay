@@ -7,7 +7,7 @@ import { useDayLogs, useHabitChecks, useHistory, vibrate } from '../hooks'
 import { insightsFor, tipOfDay } from '../coach/coach'
 import { useLiveQuery } from 'dexie-react-hooks'
 import Sparkline from './Sparkline'
-import { FitnessSupplementsWidget, NutritionWidget, TrainingWidget, WeightWidget } from './FitnessWidgets'
+import { NutritionWidget, TrainingWidget, WeightWidget } from './FitnessWidgets'
 import {
   BreathWidget,
   CounterWidget,
@@ -41,7 +41,6 @@ const BODY: Record<ModuleDef['kind'], (p: WidgetProps) => ReactNode> = {
   fitnessNutrition: NutritionWidget,
   fitnessTraining: TrainingWidget,
   fitnessWeight: WeightWidget,
-  fitnessSupplements: FitnessSupplementsWidget,
 }
 
 interface Props {

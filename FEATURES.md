@@ -133,7 +133,7 @@
 133. Tracker „Training“: letzte Einheit mit Übungen und Sätzen, Trainings pro Woche
 134. Übungsvergleich zur vorherigen Einheit derselben Übung (gesteigert/schwächer)
 135. Tracker „Gewicht & KFA“: aktueller Wert, 7-Tage-Schnitt, Verlauf, 7-/30-Tage-Veränderung
-136. Tracker „Supplement-Plan“: Plan der Fitness-App nach Uhrzeit, in QuestDay abhakbar
+136. Ein gemeinsamer Tracker „Supplements“: eigene Einträge und der Plan der Fitness-App nach Zeitfenster, alles abhakbar
 137. Coach-Auswertungen für Ernährung, Training, Gewicht und Supplement-Treue
 138. Prognose bis zum Zielgewicht beim aktuellen Tempo
 139. Wochenrückblick mit Ø kcal, Ø Protein, Anzahl Trainings und Gewichtsveränderung

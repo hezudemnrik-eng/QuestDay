@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { differenceInCalendarDays, format, parseISO, addDays } from 'date-fns'
 import { de } from 'date-fns/locale'
-import { addLog, deleteLog, iso, weekStartOf } from '../data/lifeRepo'
-import { useDayLogs, vibrate } from '../hooks'
-import { allTrainings, doneSets, nutritionOn, supplementPlan, topSet, weightRows } from '../vault/fitnessData'
+import { iso, weekStartOf } from '../data/lifeRepo'
+import { allTrainings, doneSets, nutritionOn, topSet, weightRows } from '../vault/fitnessData'
 import type { WidgetProps } from './KindWidgets'
 
 function fmt(n: number | null | undefined, d = 0) {
@@ -131,39 +130,6 @@ export function WeightWidget({ date }: WidgetProps) {
         {d(monthAgo) != null && <span className="pill">30 T: {d(monthAgo)! > 0 ? '+' : ''}{fmt(d(monthAgo), 1)} kg</span>}
         {last.waist != null && <span className="pill">Bauch {fmt(last.waist, 1)} cm</span>}
       </div>
-    </div>
-  )
-}
-
-export function FitnessSupplementsWidget({ def, date }: WidgetProps) {
-  const plan = useLiveQuery(() => supplementPlan(), []) ?? []
-  const logs = useDayLogs(def.id, date)
-  if (plan.length === 0) return <NoData what="Supplement-Pläne" />
-  const order = ['Morgens', 'Mittags', 'Vor dem Training', 'Nach dem Training', 'Abends', 'Vor dem Schlafen']
-  const groups = [...new Set(plan.map((p) => p.time || 'Sonstige'))].sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99)
-  const key = (p: (typeof plan)[number]) => `${p.name}|${p.dose}|${p.time}`
-  return (
-    <div>
-      <div className="muted small" style={{ marginBottom: 6 }}>{logs.length}/{plan.length} genommen</div>
-      {groups.map((g) => (
-        <div key={g}>
-          <div className="small" style={{ fontWeight: 700, marginTop: 8 }}>{g}</div>
-          {plan.filter((p) => (p.time || 'Sonstige') === g).map((p) => {
-            const taken = logs.find((l) => l.data?.key === key(p))
-            return (
-              <button key={key(p)} type="button" className={`check-row${taken ? ' checked' : ''}`} onClick={() => {
-                vibrate()
-                if (taken) void deleteLog(taken.id)
-                else void addLog(def.id, date, 1, { key: key(p), name: p.name, time: format(new Date(), 'HH:mm') })
-              }}>
-                <span className="hc-circle">{taken ? '✓' : ''}</span>
-                <span className="grow"><span className="check-title">{p.name}</span> <span className="muted small">{p.dose}</span></span>
-                {taken && <span className="muted small">{String(taken.data?.time ?? '')}</span>}
-              </button>
-            )
-          })}
-        </div>
-      ))}
     </div>
   )
 }

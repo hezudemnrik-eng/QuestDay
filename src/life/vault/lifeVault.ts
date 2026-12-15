@@ -1,5 +1,5 @@
 import { emptyOutcome, type ImportOutcome } from '../../features/obsidianSync/import/applyFiles'
-import { lifeDb, type Note } from '../data/lifeDb'
+import { LEGACY_SUPPLEMENT_MODULE, lifeDb, type Note } from '../data/lifeDb'
 import {
   TABLE_KEYS,
   classifyLifePath,
@@ -92,6 +92,9 @@ export async function mergeLifeData(remote: LifeDataTables): Promise<ImportOutco
       for (const row of remote[name] as unknown as Record<string, unknown>[]) {
         const key = row[keyField]
         if (key === undefined || key === null) continue
+        // Stand eines Geräts mit älterer Version: Plan-Häkchen gehören jetzt zum Supplements-Modul.
+        if (name === 'logs' && row.moduleId === LEGACY_SUPPLEMENT_MODULE) row.moduleId = 'supplements'
+        if (name === 'moduleConfigs' && row.moduleId === LEGACY_SUPPLEMENT_MODULE) continue
         if (dead.has(`${name}:${String(key)}`)) continue
         const local = await table.get(key as string)
         if (!local) outcome.created++
