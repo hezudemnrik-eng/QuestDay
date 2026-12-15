@@ -4,27 +4,18 @@ ToDo ist ein cleaner, aufgeräumter Aufgaben-Planer als installierbare Progressi
 
 ## Struktur
 
-Drei Reiter in der unteren Leiste:
+Life-Planer im Glas-Design mit frei einstellbarer Akzentfarbe. Auf Tablet/Desktop führt eine Seitenleiste, auf dem iPhone eine untere Leiste mit „Mehr"-Menü:
 
-- **Übersicht** – Begrüßung & Datum, heutige Aufgaben mit Tages-Fortschritt, Wochenkalender zum Planen (Drag & Drop) und ein Überblick über die Ziele
-- **ToDos** – alle Aufgaben, gruppiert nach Fälligkeit (Heute / Morgen / Später / Ohne Datum), mit Kategorie-Filter und Schnell-Eingabe
-- **Ziele** – Langzeit-Ziele mit Teilschritten und Prozent-Fortschritt, auch wiederkehrend; Abgeschlossenes liegt im Archiv
+- **Heute** – Tages-Score, Aufgaben mit Schnell-Eingabe in natürlicher Sprache, Wochen-Check-in, Medaillen und alle aktiven Tracker-Widgets (Schlaf-Tacho, Wasserglas, Streaks, Zähler, Timer, Supplements …)
+- **Meine Woche** – Zeitraster Mo–So, Drag-&-Drop-Planer und Wochen-Rückblick
+- **Aufgaben** – alle Aufgaben, gruppiert nach Fälligkeit
+- **Notizen** – Notizen und Tagebuch
+- **Coaches** – lokale Auswertungen je Lebensbereich
+- **Bearbeiten** – Tracker-Bibliothek (46 Tracker) ein-/ausblenden und sortieren
+- **Ziele** – Ziele mit Teilschritten, Top 10 fürs Jahr, Jahresmotto, Lebensrad
+- **Ich** – Profil, Zahlen, Erfolge, Statistik, Backup
 
-Einstellungen (Kategorien, Design, Sync, Statistik) öffnen sich über das Zahnrad-Symbol oben.
-
-## Features
-
-- **Drei Aufgabenarten**: einmalige Aufgaben, wiederkehrende Aufgaben (täglich / an mehreren Wochentagen), Termine mit Uhrzeit
-- **Ziele** mit Teilschritten; einmalig oder wiederkehrend (täglich / wöchentlich an mehreren Wochentagen / monatlich / alle X Tage)
-- **Ziel-Archiv**: abgeschlossene und gestoppte Ziele wandern eingeklappt in einen aufklappbaren Archiv-Bereich und verschwinden aus der Übersicht
-- **Wochenkalender**: Aufgaben per Drag & Drop auf einen Tag planen, undatierte Aufgaben aus dem „Ungeplant"-Bereich einplanen, Wochen vor-/zurückblättern
-- **Abhaken für jeden Tag**: Tag in der Wochenleiste antippen, alles für diesen Tag abhaken – rückwirkend nachtragen und im Voraus erledigen, Aufgaben wie Ziel-Zyklen
-- **Eigene Kategorien**: frei anlegbar mit Name und Farbe, optional pro Aufgabe/Ziel
-- **Schwarzes Design**: cleanes, komplett dunkles Design mit frei wählbarer Akzentfarbe; Hell/Dunkel umschaltbar
-- **Erinnerungen** über die Notification API (lokal)
-- **Statistik**: Diagramme zur Produktivität (nach Wochentag, Uhrzeit, Kategorie)
-- **.ics-Export** für Termine (einzeln oder als Wochen-Export)
-- **Obsidian-/GitHub-Sync**: beidseitiger Abgleich mit einem privaten GitHub-Repo – Markdown, das in Obsidian les- und änderbar ist (siehe unten)
+Die vollständige Funktionsliste steht in [FEATURES.md](FEATURES.md). Einstellungen (Design, Kategorien, Sync) öffnen sich über das Zahnrad.
 
 ## Tech-Stack
 
@@ -66,6 +57,10 @@ QuestDay/
   Ungeplant.md            einmalige Aufgaben ohne Datum
   Kategorien.md           Kategorien mit Farbe und ID
   questday-data.json      vollständiger Datenbestand für ein neues Gerät
+  Life/
+    Notizen/<titel>-<id>.md  eine Notiz je Datei (beidseitig)
+    Tage/2026-12-15.md       Dankbarkeit, Tagebuch, Stimmung (beidseitig) + Tracker-Zusammenfassung (nur lesend)
+    life-data.json           alle Tracker-Daten, Life Wheel, Top 10, Supplements, Menschen … (beidseitig, mit Lösch-Markern)
   _Konflikte/…            gesicherte lokale Fassung, falls beide Seiten dieselbe Datei änderten
 ```
 
@@ -96,6 +91,11 @@ die App ergänzt sie beim nächsten Schreiben.
 | Zelle leeren | **nichts** – leere Zelle heißt „unverändert“, ein `-` löscht den Wert |
 | Zeile ohne ID in `Kategorien.md` | neue Kategorie |
 | `questday-data.json` bearbeiten | wird ignoriert (außer beim Einrichten eines neuen Geräts) |
+| Notiz unter `Life/Notizen/` bearbeiten | Titel, Text, Tags, Farbe, Anheften werden übernommen |
+| neue `.md`-Datei unter `Life/Notizen/` | wird zur Notiz (Titel aus `# Überschrift` oder Dateiname) |
+| Notiz-Datei löschen | **nichts** – in der App löschen; die Datei verschwindet dann beim nächsten Abgleich |
+| `## Dankbarkeit`, `## Tagebuch`, `stimmung:` in `Life/Tage/…` ändern | wird übernommen |
+| Abschnitt `## Tracker` in `Life/Tage/…` ändern | **nichts** – wird beim nächsten Schreiben überschrieben |
 
 **Zur Klammer:** Sie gilt nur dann als Kategorie, wenn der Name in `Kategorien.md` vorkommt.
 `- [ ] Einkaufen (Milch, Brot)` behält den Klammertext also im Titel, statt eine Kategorie

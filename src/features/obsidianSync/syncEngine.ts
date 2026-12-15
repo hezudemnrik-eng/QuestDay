@@ -38,7 +38,24 @@ import {
 import { renderVault, shaVault } from './render/renderVault'
 import { repoKeyOf } from './settings'
 import { commitSyncState, loadSyncState, type SyncState } from './syncState'
-import { CONFLICTS_DIR, DATA_PATH, LEGACY_DIR, classifyPath, conflictPath, isUnderPrefix } from './vaultPaths'
+import { CONFLICTS_DIR, DATA_PATH, LEGACY_DIR, classifyPath as classifyCorePath, conflictPath, isUnderPrefix } from './vaultPaths'
+import { applyLifePath, isLifePath, renderLifeVault } from '../../life/vault/lifeVault'
+import { classifyLifePath } from '../../life/vault/lifeVaultFormat'
+
+/** Verwaltet sind die Aufgaben-/Ziel-Dateien und die Life-Dateien unter `QuestDay/Life/`. */
+function classifyPath(path: string) {
+  return classifyCorePath(path) ?? classifyLifePath(path)
+}
+
+/** Rendert Aufgaben/Ziele und hängt die Life-Dateien an. */
+async function renderEverything(
+  snapshot: Awaited<ReturnType<typeof loadSnapshot>>,
+  goalPaths: Readonly<Record<string, string>>,
+) {
+  const rendered = renderVault(snapshot, goalPaths)
+  for (const [path, content] of await renderLifeVault()) rendered.files.set(path, content)
+  return rendered
+}
 
 /**
  * Der Abgleich selbst.
@@ -127,14 +144,21 @@ async function runSyncOnce(): Promise<SyncResult> {
 
   // --- 3. Lokal rendern und vergleichen ------------------------------------
   let snapshot = await loadSnapshot(todayISODate())
-  let rendered = renderVault(snapshot, state.goalPaths)
+  let rendered = await renderEverything(snapshot, state.goalPaths)
   let renderedShas = await shaVault(rendered)
 
   const quarantine = { ...state.quarantine }
   const agreedShas = bootstrapped ? { ...remoteShas } : { ...state.agreedShas }
 
   const toImport: string[] = []
-  if (!bootstrapped) {
+  if (bootstrapped) {
+    // Ein frisch eingerichtetes Gerät übernimmt Aufgaben/Ziele aus der JSON - die Life-Daten
+    // stehen dort nicht drin und werden deshalb direkt aus ihren Dateien geholt.
+    for (const [path, remoteSha] of Object.entries(remoteShas)) {
+      if (isLifePath(path) && renderedShas.get(path) !== remoteSha) toImport.push(path)
+    }
+    toImport.sort()
+  } else {
     for (const [path, remoteSha] of Object.entries(remoteShas)) {
       if (!classifyPath(path)) continue
       if (renderedShas.get(path) === remoteSha) continue // beide Seiten gleich
@@ -167,6 +191,7 @@ async function runSyncOnce(): Promise<SyncResult> {
       // im selben Commit gesichert, damit das kein stiller Verlust ist.
       const localVersion = rendered.files.get(path)
       if (
+        !bootstrapped &&
         localVersion !== undefined &&
         agreedShas[path] !== undefined &&
         renderedShas.get(path) !== agreedShas[path]
@@ -196,7 +221,7 @@ async function runSyncOnce(): Promise<SyncResult> {
 
     // Der Import hat die Datenbank verändert - neu rendern.
     snapshot = await loadSnapshot(todayISODate())
-    rendered = renderVault(snapshot, rendered.goalPaths)
+    rendered = await renderEverything(snapshot, rendered.goalPaths)
     renderedShas = await shaVault(rendered)
   }
 
@@ -316,14 +341,17 @@ function orderForImport(paths: readonly string[]): string[] {
     if (kind === 'categories') return 0
     if (kind === 'tasks') return 1
     if (kind === 'goal') return 2
-    return 3
+    // life-data.json vor Notizen: ihre Lösch-Marker sollen vor dem Einlesen der Notizen gelten.
+    if (kind === 'lifeData') return 3
+    return 4
   }
   return [...paths].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
 }
 
 /** `null` = Datei nicht verstanden -> Quarantäne (nichts anwenden, nichts löschen). */
 async function applyPath(path: string, content: string, today: string): Promise<ImportOutcome | null> {
-  const classified = classifyPath(path)
+  if (isLifePath(path)) return applyLifePath(path, content)
+  const classified = classifyCorePath(path)
   if (!classified) return null
 
   if (classified.kind === 'day') {

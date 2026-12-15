@@ -11,9 +11,11 @@ import './GoalsView.css'
 
 interface Props {
   onOpenSettings: () => void
+  /** Eingebettet (im Ziele-Hub): ohne eigene Kopfzeile. */
+  embedded?: boolean
 }
 
-export default function GoalsView({ onOpenSettings }: Props) {
+export default function GoalsView({ onOpenSettings, embedded = false }: Props) {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<{ goal: Goal; subSteps: SubStep[] } | null>(null)
   const [archivOffen, setArchivOffen] = useState(false)
@@ -31,9 +33,11 @@ export default function GoalsView({ onOpenSettings }: Props) {
 
   return (
     <div>
-      <AppHeader onOpenSettings={onOpenSettings}>
-        <div className="page-title">Ziele</div>
-      </AppHeader>
+      {!embedded && (
+        <AppHeader onOpenSettings={onOpenSettings}>
+          <div className="page-title">Ziele</div>
+        </AppHeader>
+      )}
 
       {goals && goals.length === 0 && (
         <div className="empty-state">

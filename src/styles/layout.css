@@ -1,10 +1,26 @@
+.app-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.app-content {
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+@media (max-width: 899px) {
+  .app-content { max-width: 620px; }
+}
+
 .app-main {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding: 20px 16px calc(100px + env(safe-area-inset-bottom));
+  padding: max(20px, env(safe-area-inset-top)) 16px calc(110px + env(safe-area-inset-bottom));
 }
 
 .page-title {
@@ -58,7 +74,10 @@
 }
 
 .card {
-  background: var(--color-surface);
+  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-radius: var(--radius-md);
   padding: 14px 16px;
 }
@@ -285,12 +304,12 @@
 
 .fab {
   position: fixed;
-  right: max(16px, calc((100% - 560px) / 2 + 16px));
-  bottom: calc(96px + env(safe-area-inset-bottom));
+  right: 20px;
+  bottom: calc(100px + env(safe-area-inset-bottom));
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: var(--color-primary);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2, var(--color-primary)));
   color: #fff;
   border: none;
   font-size: 26px;
@@ -300,4 +319,9 @@
   justify-content: center;
   z-index: 15;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (min-width: 900px) {
+  .app-main { padding-bottom: 40px; padding-left: 24px; padding-right: 24px; }
+  .fab { bottom: 32px; right: 32px; }
 }
