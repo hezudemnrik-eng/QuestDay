@@ -86,10 +86,10 @@ export default function TodayView({ onOpenSettings, onNavigate }: Props) {
   ) ?? []
   const checkinCount = useLiveQuery(() => lifeDb.checkins.count(), []) ?? 0
   const focusAreas = useLiveQuery(() => lifeDb.lifeAreas.filter((a) => a.focus).toArray(), []) ?? []
-  const lastCheckin = useLiveQuery(() => lifeDb.checkins.orderBy('week').last(), [])
+  // Den Fokus für diese Woche hat man im Check-in der Vorwoche festgelegt.
+  const focusThisWeek = useLiveQuery(async () => (await lifeDb.checkins.get(iso(addDays(parseISO(week), -7))))?.nextFocus ?? '', [week])
   const [quote, author] = quoteOfDay(date)
   const enabled = (configs ?? []).filter((c) => c.enabled && moduleById(c.moduleId))
-  const weekday = parseISO(date).getDay()
 
   return (
     <div>
@@ -134,17 +134,23 @@ export default function TodayView({ onOpenSettings, onNavigate }: Props) {
       </div>
 
       <div className="masonry">
-        {(!checkin || weekday === 0 || weekday === 1) && (
-          <section className="glass checkin-card">
-            <div className="row between">
-              <span className="pill soft">🔥 {checkinCount} Check-in{checkinCount === 1 ? '' : 's'}</span>
-              {checkin && <span className="pill done">✓ erledigt</span>}
-            </div>
+        <section className="glass checkin-card">
+          <div className="row between">
+            <span className="pill soft">🔥 {checkinCount} Check-in{checkinCount === 1 ? '' : 's'}</span>
+            {checkin && <span className="pill done">✓ erledigt</span>}
+          </div>
+          {checkin ? (
+            <p className="small" style={{ margin: '10px 0' }}>
+              {['😞', '😕', '😐', '🙂', '🤩'][checkin.rating - 1]} {checkin.nextFocus ? <>Fokus nächste Woche: <strong>{checkin.nextFocus}</strong></> : 'Check-in dieser Woche gespeichert.'}
+            </p>
+          ) : (
             <p className="muted small" style={{ margin: '10px 0' }}>Deine Wochen fangen nach 2 Check-ins an zu sprechen.</p>
-            {lastCheckin?.nextFocus && <p className="small">Fokus dieser Woche: <strong>{lastCheckin.nextFocus}</strong></p>}
-            {!checkin && <button type="button" className="btn-ghost" style={{ width: '100%' }} onClick={() => setCheckinOpen(true)}>Wie war deine Woche?</button>}
-          </section>
-        )}
+          )}
+          {focusThisWeek && <p className="small" style={{ marginBottom: 10 }}>Fokus dieser Woche: <strong>{focusThisWeek}</strong></p>}
+          <button type="button" className="btn-ghost" style={{ width: '100%' }} onClick={() => setCheckinOpen(true)}>
+            {checkin ? 'Check-in bearbeiten' : 'Wie war deine Woche?'}
+          </button>
+        </section>
 
         <section className="glass">
           <h3 className="card-title">🏅 Medaillen diese Woche</h3>
@@ -171,7 +177,7 @@ export default function TodayView({ onOpenSettings, onNavigate }: Props) {
       </button>
       {showTaskForm && <TaskForm defaultDate={date} onClose={() => setShowTaskForm(false)} />}
       {editingTask && <TaskForm task={editingTask} onClose={() => setEditingTask(null)} />}
-      {checkinOpen && <CheckinSheet week={week} onClose={() => setCheckinOpen(false)} />}
+      {checkinOpen && <CheckinSheet week={week} initial={checkin} onClose={() => setCheckinOpen(false)} />}
     </div>
   )
 }

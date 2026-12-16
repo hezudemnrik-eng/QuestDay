@@ -9,7 +9,7 @@
 .add-module-tile span { font-size: 22px; }
 
 .week-grid-card { padding: 10px; overflow: hidden; }
-.week-head, .week-allday { display: grid; grid-template-columns: 36px repeat(7, 1fr); gap: 3px; }
+.week-head, .week-allday { display: grid; grid-template-columns: 36px repeat(var(--cols, 7), minmax(0, 1fr)); gap: 3px; }
 .week-day-head { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; font-size: 11px; color: var(--color-text-secondary); }
 .week-day-head strong { font-size: 18px; color: var(--color-text); width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .week-day-head.today strong { background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2)); color: #fff; }
@@ -19,7 +19,7 @@
 .week-chip { font-size: 10px; text-align: left; padding: 3px 5px; border-radius: 6px; border: none; border-left: 3px solid var(--color-primary); background: color-mix(in srgb, var(--color-primary) 25%, transparent); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .week-chip.done, .week-block.done { opacity: 0.45; text-decoration: line-through; }
 .week-scroll { max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; }
-.week-body { position: relative; margin-top: 8px; display: grid; grid-template-columns: 36px repeat(7, 1fr); gap: 3px; }
+.week-body { position: relative; margin-top: 8px; display: grid; grid-template-columns: 36px repeat(var(--cols, 7), minmax(0, 1fr)); gap: 3px; }
 .week-hours { position: relative; }
 .week-hours span { position: absolute; right: 4px; font-size: 10px; color: var(--color-text-secondary); transform: translateY(-50%); }
 .week-col { position: relative; border-left: 1px solid color-mix(in srgb, var(--color-text) 6%, transparent); }
@@ -86,3 +86,32 @@
 .md-table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
 .md-table th, .md-table td { border-bottom: 1px solid color-mix(in srgb, var(--color-text) 12%, transparent); padding: 6px 8px; text-align: left; white-space: nowrap; }
 .md-table th { font-weight: 700; color: var(--color-text-secondary); }
+
+/* Check-in: große Tippflächen, Felder ohne iOS-Zoom (16 px) */
+.checkin-form { gap: 14px; }
+.checkin-form .scale-btn { min-height: 48px; }
+.checkin-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.checkin-field .text-input { font-weight: 400; }
+.checkin-field textarea.text-input { min-height: 76px; }
+.checkin-actions { display: flex; gap: 8px; }
+.checkin-actions > * { flex: 1; }
+
+/* Kalender: Werkzeugleiste und lesbare Termine */
+.week-grid-tools { margin-bottom: 8px; gap: 8px; }
+.seg.seg-sm button { padding: 6px 11px; font-size: 12px; }
+.week-grid-card { touch-action: pan-y; }
+.week-block strong { white-space: normal; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.week-chip { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+
+/* 3 Tage und Tag: genug Platz für echte Schriftgrößen */
+.week-span-3 .week-day-head, .week-span-1 .week-day-head { font-size: 12px; }
+.week-span-3 .week-block, .week-span-1 .week-block { padding: 5px 7px; font-size: 12px; border-radius: 10px; }
+.week-span-3 .week-block strong { font-size: 13px; line-height: 1.2; -webkit-line-clamp: 2; }
+.week-span-1 .week-block strong { font-size: 15px; line-height: 1.25; -webkit-line-clamp: 2; }
+.week-span-1 .week-block span { font-size: 13px; }
+.week-span-3 .week-chip, .week-span-1 .week-chip { font-size: 12px; padding: 5px 7px; }
+.week-span-1 .week-chip { font-size: 14px; }
+.week-span-3 .week-hours span, .week-span-1 .week-hours span { font-size: 11px; }
+.week-block { box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45); }
+/* Woche: lieber abschneiden als mitten im Wort trennen */
+.week-span-7 .week-block strong, .week-span-7 .week-chip { overflow-wrap: normal; hyphens: manual; word-break: normal; }
