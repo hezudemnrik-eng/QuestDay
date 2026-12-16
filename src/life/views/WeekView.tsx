@@ -45,16 +45,20 @@ function initialSpan(): Span {
   return window.matchMedia('(max-width: 699px)').matches ? 3 : 7
 }
 
-/** Überlappende Termine: Spur je Block (0 = ganz links), für die eingerückte Darstellung. */
-function layoutLanes(blocks: Block[]): (Block & { lane: number })[] {
-  const placed: (Block & { lane: number })[] = []
+/** Fasst sich überschneidende Termine zu Gruppen zusammen (sortiert nach Beginn). */
+function overlapGroups(blocks: Block[]): Block[][] {
+  const groups: Block[][] = []
+  let groupEnd = -1
   for (const b of [...blocks].sort((x, y) => x.start - y.start || y.end - x.end)) {
-    const used = new Set(placed.filter((p) => p.end > b.start).map((p) => p.lane))
-    let lane = 0
-    while (used.has(lane)) lane++
-    placed.push({ ...b, lane })
+    if (groups.length && b.start < groupEnd) {
+      groups[groups.length - 1].push(b)
+      groupEnd = Math.max(groupEnd, b.end)
+    } else {
+      groups.push([b])
+      groupEnd = b.end
+    }
   }
-  return placed
+  return groups
 }
 
 function timeOf(task: Task): { start: string | null; end: string | null } {
@@ -76,6 +80,11 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
   const inputRef = useRef<HTMLInputElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const categories = useCategoriesMap() ?? new Map()
+  /** Kategorie-Farbe als CSS-Variable; die Fläche selbst setzt das Stylesheet deckend. */
+  const catStyle = (task: Task) => {
+    const color = task.categoryId ? categories.get(task.categoryId)?.color : undefined
+    return (color ? { '--cat': color } : {}) as React.CSSProperties
+  }
   const monday = parseISO(weekStartOf(iso(addWeeks(new Date(), offset))))
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(monday, i)))
   const gridDays = span === 7 ? days : Array.from({ length: span }, (_, i) => iso(addDays(parseISO(gridStart), i)))
@@ -189,6 +198,9 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
             if (!t) return
             const dx = e.changedTouches[0].clientX - t.x
             const dy = e.changedTouches[0].clientY - t.y
+            // Ist das Raster seitlich scrollbar (Woche auf dem iPhone), gehört das Wischen dem Scrollen.
+            const el = gridRef.current
+            if (el && el.scrollWidth > el.clientWidth + 2) return
             if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1)
           }}>
           <div className="row between week-grid-tools">
@@ -199,63 +211,84 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
             </div>
             {span !== 7 && <span className="muted small">Wischen zum Blättern</span>}
           </div>
-          <div className="week-head">
-            <span />
-            {gridDays.map((d) => (
-              <div key={d} className={`week-day-head${d === todayStr ? ' today' : ''}`}>
-                <span>{format(parseISO(d), span === 7 ? 'EEEEEE' : 'EEEE', { locale: de })}</span>
-                <strong>{format(parseISO(d), 'd')}</strong>
+          <div className="week-scroll" ref={gridRef}>
+            <div className="week-inner">
+              <div className="week-sticky">
+                <div className="week-head">
+                  <span className="week-corner" />
+                  {gridDays.map((d) => (
+                    <div key={d} className={`week-day-head${d === todayStr ? ' today' : ''}`}>
+                      <span>{format(parseISO(d), span === 7 ? 'EEEEEE' : 'EEEE', { locale: de })}</span>
+                      <strong>{format(parseISO(d), 'd')}</strong>
+                    </div>
+                  ))}
+                </div>
+                <div className="week-allday">
+                  <span className="week-corner muted small">ganztg.</span>
+                  {data?.map((d) => (
+                    <div key={d.date} className="week-allday-col">
+                      {d.allDay.map(({ task, done }) => (
+                        <button key={task.id} type="button" className={`week-chip${done ? ' done' : ''}`} onClick={() => setEditing(task)}
+                          style={catStyle(task)}>
+                          {task.title}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-          <div className="week-allday">
-            <span className="muted small">ganztg.</span>
-            {data?.map((d) => (
-              <div key={d.date} className="week-allday-col">
-                {d.allDay.map(({ task, done }) => (
-                  <button key={task.id} type="button" className={`week-chip${done ? ' done' : ''}`} onClick={() => setEditing(task)}
-                    style={task.categoryId && categories.get(task.categoryId) ? { borderLeftColor: categories.get(task.categoryId)!.color } : undefined}>
-                    {task.title}
-                  </button>
+              <div className="week-body" style={{ height: hours.length * hourPx }}>
+                <div className="week-hours">
+                  {hours.map((h) => <span key={h} style={{ top: (h - START_HOUR) * hourPx }}>{String(h).padStart(2, '0')}</span>)}
+                </div>
+                {data?.map((d) => (
+                  <div key={d.date} className="week-col">
+                    {hours.map((h) => (
+                      <button key={h} type="button" className="week-slot" style={{ top: (h - START_HOUR) * hourPx, height: hourPx }} onClick={() => slotClick(d.date, h)} aria-label={`${d.date} ${h} Uhr`} />
+                    ))}
+                    {overlapGroups(d.timed).map((group) => {
+                      const top = Math.max(0, ((group[0].start - START_HOUR * 60) / 60) * hourPx)
+                      // Überschneidungen: ein gemeinsamer Block mit einer lesbaren Zeile je Termin,
+                      // statt die Spalte in unlesbar schmale Streifen zu teilen.
+                      if (group.length === 1) {
+                        return group.map((b) => {
+                          const { start, end } = timeOf(b.task)
+                          return (
+                            <button key={b.task.id} type="button" className={`week-block${b.done ? ' done' : ''}`}
+                              style={{
+                                ...catStyle(b.task),
+                                top: Math.max(0, ((b.start - START_HOUR * 60) / 60) * hourPx),
+                                height: Math.max(26, ((b.end - b.start) / 60) * hourPx - 3),
+                                left: 1, right: 1,
+                              }}
+                              onClick={() => setEditing(b.task)}>
+                              <strong>{b.task.title}</strong>
+                              <span>{start}{end && span !== 7 ? `–${end}` : ''}{b.task.type === 'appointment' && b.task.location && span !== 7 ? ` · ${b.task.location}` : ''}</span>
+                            </button>
+                          )
+                        })
+                      }
+                      const groupEnd = Math.max(...group.map((b) => b.end))
+                      const rowHeight = span === 1 ? 40 : 50
+                      const height = Math.max(((groupEnd - group[0].start) / 60) * hourPx - 3, group.length * rowHeight + 6)
+                      return (
+                        <div key={group[0].task.id} className="week-stack" style={{ top, height }}>
+                          {group.map((b) => (
+                            <button key={b.task.id} type="button" className={`week-stack-row${b.done ? ' done' : ''}`} style={catStyle(b.task)} onClick={() => setEditing(b.task)}>
+                              <span>{timeOf(b.task).start}</span>
+                              <strong>{b.task.title}</strong>
+                              {span === 1 && b.task.type === 'appointment' && b.task.location && <em>{b.task.location}</em>}
+                            </button>
+                          ))}
+                        </div>
+                      )
+                    })}
+                    {d.date === todayStr && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
+                      <div className="week-now" style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * hourPx }} />
+                    )}
+                  </div>
                 ))}
               </div>
-            ))}
-          </div>
-          <div className="week-scroll" ref={gridRef}>
-            <div className="week-body" style={{ height: hours.length * hourPx }}>
-              <div className="week-hours">
-                {hours.map((h) => <span key={h} style={{ top: (h - START_HOUR) * hourPx }}>{String(h).padStart(2, '0')}</span>)}
-              </div>
-              {data?.map((d) => (
-                <div key={d.date} className="week-col">
-                  {hours.map((h) => (
-                    <button key={h} type="button" className="week-slot" style={{ top: (h - START_HOUR) * hourPx, height: hourPx }} onClick={() => slotClick(d.date, h)} aria-label={`${d.date} ${h} Uhr`} />
-                  ))}
-                  {layoutLanes(d.timed).map((b) => {
-                    const top = ((b.start - START_HOUR * 60) / 60) * hourPx
-                    const height = Math.max(24, ((b.end - b.start) / 60) * hourPx - 3)
-                    const cat = b.task.categoryId ? categories.get(b.task.categoryId) : undefined
-                    const { start, end } = timeOf(b.task)
-                    return (
-                      <button key={b.task.id} type="button" className={`week-block${b.done ? ' done' : ''}`}
-                        style={{
-                          top: Math.max(0, top), height,
-                          // Wie im iOS-Kalender: spätere, überlappende Termine leicht eingerückt darüber,
-                          // damit jeder Titel lesbar bleibt statt alle auf Bruchteile der Spalte zu schrumpfen.
-                          left: `calc(${Math.min(b.lane * 28, 56)}% + 1px)`, right: 1, zIndex: 1 + b.lane,
-                          ...(cat ? { background: `color-mix(in srgb, ${cat.color} 55%, transparent)` } : {}),
-                        }}
-                        onClick={() => setEditing(b.task)}>
-                        <strong>{b.task.title}</strong>
-                        <span>{start}{end && span !== 7 ? `–${end}` : ''}{b.task.type === 'appointment' && b.task.location && span !== 7 ? ` · ${b.task.location}` : ''}</span>
-                      </button>
-                    )
-                  })}
-                  {d.date === todayStr && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
-                    <div className="week-now" style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * hourPx }} />
-                  )}
-                </div>
-              ))}
             </div>
           </div>
         </div>
