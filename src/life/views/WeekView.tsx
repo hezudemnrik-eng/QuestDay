@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { addDays, addWeeks, format, parseISO } from 'date-fns'
+import { addDays, addWeeks, differenceInCalendarWeeks, format, parseISO } from 'date-fns'
 import { de } from 'date-fns/locale'
 import { DndContext, DragOverlay, PointerSensor, pointerWithin, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import AppHeader from '../../components/AppHeader'
@@ -11,15 +11,17 @@ import { isTaskDoneOnDate, setTaskDate, tasksDueOnDate } from '../../features/ta
 import { useCategoriesMap } from '../../features/categories/useCategories'
 import { exportTasksToIcs, isExportable } from '../../features/calendarExport/exportIcs'
 import type { Task } from '../../types/task'
-import { lifeDb } from '../data/lifeDb'
+import { lifeDb, type WeeklyCheckin } from '../data/lifeDb'
 import { iso, today, weekStartOf } from '../data/lifeRepo'
 import { useNow } from '../hooks'
 import { nutritionRange, trainingsRange, weightRows } from '../vault/fitnessData'
+import CheckinSheet from './CheckinSheet'
 import './life-views.css'
 
 const START_HOUR = 6
 const END_HOUR = 23
-const HOUR_PX = 52
+/** Höhe einer Stunde: in der Woche kompakt, bei 1 oder 3 Tagen Platz für zwei Titelzeilen. */
+const hourHeight = (span: Span) => (span === 7 ? 52 : 66)
 
 interface Block {
   task: Task
@@ -33,6 +35,28 @@ function toMinutes(t: string) {
   return h * 60 + m
 }
 
+type Span = 1 | 3 | 7
+const SPAN_KEY = 'week-span'
+
+function initialSpan(): Span {
+  const stored = Number(localStorage.getItem(SPAN_KEY))
+  if (stored === 1 || stored === 3 || stored === 7) return stored
+  // Auf dem Handy sind sieben Spalten zu schmal zum Lesen.
+  return window.matchMedia('(max-width: 699px)').matches ? 3 : 7
+}
+
+/** Überlappende Termine: Spur je Block (0 = ganz links), für die eingerückte Darstellung. */
+function layoutLanes(blocks: Block[]): (Block & { lane: number })[] {
+  const placed: (Block & { lane: number })[] = []
+  for (const b of [...blocks].sort((x, y) => x.start - y.start || y.end - x.end)) {
+    const used = new Set(placed.filter((p) => p.end > b.start).map((p) => p.lane))
+    let lane = 0
+    while (used.has(lane)) lane++
+    placed.push({ ...b, lane })
+  }
+  return placed
+}
+
 function timeOf(task: Task): { start: string | null; end: string | null } {
   if (task.type === 'appointment') return { start: task.startTime, end: task.endTime }
   return { start: task.time, end: null }
@@ -44,18 +68,50 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
   const [editing, setEditing] = useState<Task | null>(null)
   const [quick, setQuick] = useState('')
   const [dragLabel, setDragLabel] = useState<string | null>(null)
+  const [span, setSpanState] = useState<Span>(initialSpan)
+  const [gridStart, setGridStart] = useState(today())
+  const [checkinFor, setCheckinFor] = useState<{ week: string; initial: WeeklyCheckin | null } | null>(null)
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  const hourPx = hourHeight(span)
   const inputRef = useRef<HTMLInputElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const categories = useCategoriesMap() ?? new Map()
   const monday = parseISO(weekStartOf(iso(addWeeks(new Date(), offset))))
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(monday, i)))
+  const gridDays = span === 7 ? days : Array.from({ length: span }, (_, i) => iso(addDays(parseISO(gridStart), i)))
+  const shownDays = mode === 'grid' ? gridDays : days
+  const setSpan = (next: Span) => {
+    setSpanState(next)
+    localStorage.setItem(SPAN_KEY, String(next))
+    if (next !== 7 && !days.includes(gridStart)) setGridStart(offset === 0 ? today() : days[0])
+  }
+  /** Vor/zurück: in der Tages- und 3-Tage-Ansicht um die sichtbaren Tage, sonst um eine Woche. */
+  const step = (dir: 1 | -1) => {
+    if (mode === 'grid' && span !== 7) {
+      const next = iso(addDays(parseISO(gridStart), dir * span))
+      setGridStart(next)
+      setOffset(differenceInCalendarWeeks(parseISO(next), new Date(), { weekStartsOn: 1 }))
+    } else {
+      const nextOffset = offset + dir
+      setOffset(nextOffset)
+      setGridStart(nextOffset === 0 ? today() : iso(addWeeks(monday, dir)))
+    }
+  }
+  const goToday = () => {
+    setOffset(0)
+    setGridStart(today())
+  }
+  const rangeDays = mode === 'grid' ? gridDays : days
+  const rangeLabel = rangeDays.length === 1
+    ? format(parseISO(rangeDays[0]), 'EEEE, d. MMM', { locale: de })
+    : `${format(parseISO(rangeDays[0]), 'd. MMM', { locale: de })} – ${format(parseISO(rangeDays.at(-1)!), 'd. MMM', { locale: de })}`
   const now = useNow(60000)
   const nowDate = new Date(now)
   const todayStr = today()
 
   const data = useLiveQuery(async () => {
     const result: { date: string; timed: Block[]; allDay: { task: Task; done: boolean }[] }[] = []
-    for (const date of days) {
+    for (const date of shownDays) {
       const tasks = await tasksDueOnDate(date)
       const timed: Block[] = []
       const allDay: { task: Task; done: boolean }[] = []
@@ -70,12 +126,12 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
       result.push({ date, timed, allDay })
     }
     return result
-  }, [days.join()])
+  }, [shownDays.join()])
 
   useEffect(() => {
-    if (mode === 'grid' && gridRef.current) gridRef.current.scrollTop = Math.max(0, (nowDate.getHours() - START_HOUR - 1) * HOUR_PX)
+    if (mode === 'grid' && gridRef.current) gridRef.current.scrollTop = Math.max(0, (nowDate.getHours() - START_HOUR - 1) * hourPx)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode])
+  }, [mode, span])
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { delay: 160, tolerance: 8 } }))
   const onDragStart = (e: DragStartEvent) => setDragLabel((e.active.data.current?.title as string) ?? '')
@@ -102,11 +158,9 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
       <AppHeader onOpenSettings={onOpenSettings}>
         <div className="page-title">Meine Woche</div>
         <div className="row" style={{ gap: 4 }}>
-          <button type="button" className="icon-btn" onClick={() => setOffset((o) => o - 1)} aria-label="Vorherige Woche">‹</button>
-          <button type="button" className="today-date" onClick={() => setOffset(0)}>
-            {format(monday, 'd. MMM', { locale: de })} – {format(addDays(monday, 6), 'd. MMM', { locale: de })}
-          </button>
-          <button type="button" className="icon-btn" onClick={() => setOffset((o) => o + 1)} aria-label="Nächste Woche">›</button>
+          <button type="button" className="icon-btn" onClick={() => step(-1)} aria-label="Zurück">‹</button>
+          <button type="button" className="today-date" onClick={goToday}>{rangeLabel}</button>
+          <button type="button" className="icon-btn" onClick={() => step(1)} aria-label="Weiter">›</button>
         </div>
       </AppHeader>
 
@@ -127,12 +181,29 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
       </div>
 
       {mode === 'grid' && (
-        <div className="glass week-grid-card">
+        <div className={`glass week-grid-card week-span-${span}`} style={{ '--cols': gridDays.length } as React.CSSProperties}
+          onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+          onTouchEnd={(e) => {
+            const t = touch.current
+            touch.current = null
+            if (!t) return
+            const dx = e.changedTouches[0].clientX - t.x
+            const dy = e.changedTouches[0].clientY - t.y
+            if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1)
+          }}>
+          <div className="row between week-grid-tools">
+            <div className="seg seg-sm" role="group" aria-label="Anzahl Tage">
+              {([1, 3, 7] as Span[]).map((n) => (
+                <button key={n} type="button" className={span === n ? 'active' : ''} onClick={() => setSpan(n)}>{n === 1 ? 'Tag' : n === 3 ? '3 Tage' : 'Woche'}</button>
+              ))}
+            </div>
+            {span !== 7 && <span className="muted small">Wischen zum Blättern</span>}
+          </div>
           <div className="week-head">
             <span />
-            {days.map((d) => (
+            {gridDays.map((d) => (
               <div key={d} className={`week-day-head${d === todayStr ? ' today' : ''}`}>
-                <span>{format(parseISO(d), 'EEEEEE', { locale: de })}</span>
+                <span>{format(parseISO(d), span === 7 ? 'EEEEEE' : 'EEEE', { locale: de })}</span>
                 <strong>{format(parseISO(d), 'd')}</strong>
               </div>
             ))}
@@ -151,30 +222,37 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
             ))}
           </div>
           <div className="week-scroll" ref={gridRef}>
-            <div className="week-body" style={{ height: hours.length * HOUR_PX }}>
+            <div className="week-body" style={{ height: hours.length * hourPx }}>
               <div className="week-hours">
-                {hours.map((h) => <span key={h} style={{ top: (h - START_HOUR) * HOUR_PX }}>{String(h).padStart(2, '0')}</span>)}
+                {hours.map((h) => <span key={h} style={{ top: (h - START_HOUR) * hourPx }}>{String(h).padStart(2, '0')}</span>)}
               </div>
               {data?.map((d) => (
                 <div key={d.date} className="week-col">
                   {hours.map((h) => (
-                    <button key={h} type="button" className="week-slot" style={{ top: (h - START_HOUR) * HOUR_PX, height: HOUR_PX }} onClick={() => slotClick(d.date, h)} aria-label={`${d.date} ${h} Uhr`} />
+                    <button key={h} type="button" className="week-slot" style={{ top: (h - START_HOUR) * hourPx, height: hourPx }} onClick={() => slotClick(d.date, h)} aria-label={`${d.date} ${h} Uhr`} />
                   ))}
-                  {d.timed.map((b) => {
-                    const top = ((b.start - START_HOUR * 60) / 60) * HOUR_PX
-                    const height = Math.max(24, ((b.end - b.start) / 60) * HOUR_PX - 3)
+                  {layoutLanes(d.timed).map((b) => {
+                    const top = ((b.start - START_HOUR * 60) / 60) * hourPx
+                    const height = Math.max(24, ((b.end - b.start) / 60) * hourPx - 3)
                     const cat = b.task.categoryId ? categories.get(b.task.categoryId) : undefined
+                    const { start, end } = timeOf(b.task)
                     return (
                       <button key={b.task.id} type="button" className={`week-block${b.done ? ' done' : ''}`}
-                        style={{ top: Math.max(0, top), height, ...(cat ? { background: `color-mix(in srgb, ${cat.color} 55%, transparent)` } : {}) }}
+                        style={{
+                          top: Math.max(0, top), height,
+                          // Wie im iOS-Kalender: spätere, überlappende Termine leicht eingerückt darüber,
+                          // damit jeder Titel lesbar bleibt statt alle auf Bruchteile der Spalte zu schrumpfen.
+                          left: `calc(${Math.min(b.lane * 28, 56)}% + 1px)`, right: 1, zIndex: 1 + b.lane,
+                          ...(cat ? { background: `color-mix(in srgb, ${cat.color} 55%, transparent)` } : {}),
+                        }}
                         onClick={() => setEditing(b.task)}>
                         <strong>{b.task.title}</strong>
-                        <span>{timeOf(b.task).start}</span>
+                        <span>{start}{end && span !== 7 ? `–${end}` : ''}{b.task.type === 'appointment' && b.task.location && span !== 7 ? ` · ${b.task.location}` : ''}</span>
                       </button>
                     )
                   })}
                   {d.date === todayStr && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
-                    <div className="week-now" style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * HOUR_PX }} />
+                    <div className="week-now" style={{ top: ((nowMinutes - START_HOUR * 60) / 60) * hourPx }} />
                   )}
                 </div>
               ))}
@@ -189,7 +267,8 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
         </div>
       )}
 
-      {mode === 'review' && <WeekReview days={days} />}
+      {mode === 'review' && <WeekReview days={days} onEditCheckin={(initial) => setCheckinFor({ week: days[0], initial })} />}
+      {checkinFor && <CheckinSheet week={checkinFor.week} initial={checkinFor.initial} onClose={() => setCheckinFor(null)} />}
 
       {editing && <TaskForm task={editing} onClose={() => setEditing(null)} />}
       <DragOverlay>{dragLabel !== null ? <div className="plan-ghost">{dragLabel}</div> : null}</DragOverlay>
@@ -197,7 +276,7 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
   )
 }
 
-function WeekReview({ days }: { days: string[] }) {
+function WeekReview({ days, onEditCheckin }: { days: string[]; onEditCheckin: (initial: WeeklyCheckin | null) => void }) {
   const stats = useLiveQuery(async () => {
     const from = days[0]
     const to = days[6]
@@ -258,14 +337,22 @@ function WeekReview({ days }: { days: string[] }) {
           </div>
         ))}
       </div>
-      {stats.checkin && (
-        <div className="glass">
-          <h3 className="card-title">Dein Check-in</h3>
-          {stats.checkin.wins && <p>🏆 {stats.checkin.wins}</p>}
-          {stats.checkin.lessons && <p>💡 {stats.checkin.lessons}</p>}
-          {stats.checkin.nextFocus && <p>🎯 {stats.checkin.nextFocus}</p>}
-        </div>
-      )}
+      <div className="glass stack" style={{ gap: 8 }}>
+        <h3 className="card-title">Dein Check-in</h3>
+        {stats.checkin ? (
+          <>
+            <p>{['😞', '😕', '😐', '🙂', '🤩'][stats.checkin.rating - 1]} Bewertung {stats.checkin.rating}/5</p>
+            {stats.checkin.wins && <p>🏆 {stats.checkin.wins}</p>}
+            {stats.checkin.lessons && <p>💡 {stats.checkin.lessons}</p>}
+            {stats.checkin.nextFocus && <p>🎯 {stats.checkin.nextFocus}</p>}
+          </>
+        ) : (
+          <p className="muted small">Für diese Woche gibt es noch keinen Check-in.</p>
+        )}
+        <button type="button" className="btn-ghost" onClick={() => onEditCheckin(stats.checkin ?? null)}>
+          {stats.checkin ? 'Check-in bearbeiten' : 'Check-in nachtragen'}
+        </button>
+      </div>
     </div>
   )
 }
