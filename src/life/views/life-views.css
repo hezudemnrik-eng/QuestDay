@@ -8,29 +8,6 @@
 .add-module-tile { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 90px; color: var(--color-text); font-weight: 600; cursor: pointer; border-style: dashed; font-size: 15px; }
 .add-module-tile span { font-size: 22px; }
 
-.week-grid-card { padding: 10px; overflow: hidden; }
-.week-head, .week-allday { display: grid; grid-template-columns: 36px repeat(var(--cols, 7), minmax(0, 1fr)); gap: 3px; }
-.week-day-head { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; font-size: 11px; color: var(--color-text-secondary); }
-.week-day-head strong { font-size: 18px; color: var(--color-text); width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
-.week-day-head.today strong { background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2)); color: #fff; }
-.week-allday { border-bottom: 1px solid var(--glass-border); padding-bottom: 6px; align-items: start; }
-.week-allday > .muted { font-size: 9px; padding-top: 4px; }
-.week-allday-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.week-chip { font-size: 10px; text-align: left; padding: 3px 5px; border-radius: 6px; border: none; border-left: 3px solid var(--color-primary); background: color-mix(in srgb, var(--color-primary) 25%, transparent); color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.week-chip.done, .week-block.done { opacity: 0.45; text-decoration: line-through; }
-.week-scroll { max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; }
-.week-body { position: relative; margin-top: 8px; display: grid; grid-template-columns: 36px repeat(var(--cols, 7), minmax(0, 1fr)); gap: 3px; }
-.week-hours { position: relative; }
-.week-hours span { position: absolute; right: 4px; font-size: 10px; color: var(--color-text-secondary); transform: translateY(-50%); }
-.week-col { position: relative; border-left: 1px solid color-mix(in srgb, var(--color-text) 6%, transparent); }
-.week-slot { position: absolute; left: 0; right: 0; border: none; border-top: 1px solid color-mix(in srgb, var(--color-text) 6%, transparent); background: none; cursor: pointer; padding: 0; }
-.week-slot:hover { background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
-.week-block { position: absolute; left: 1px; right: 1px; z-index: 1; border-radius: 8px; padding: 3px 5px; border: 1px solid var(--glass-border); text-align: left;
-  background: color-mix(in srgb, var(--color-primary) 55%, transparent); color: var(--color-text); font-size: 10px; display: flex; flex-direction: column; overflow: hidden; cursor: pointer; backdrop-filter: blur(8px); }
-.week-block strong { font-size: 11px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; }
-.week-block span { opacity: 0.8; }
-.week-now { position: absolute; left: -3px; right: 0; height: 2px; background: var(--color-danger); z-index: 2; }
-.week-now::before { content: ''; position: absolute; left: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); }
 
 .review-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .review-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 12px 6px; }
@@ -96,22 +73,89 @@
 .checkin-actions { display: flex; gap: 8px; }
 .checkin-actions > * { flex: 1; }
 
-/* Kalender: Werkzeugleiste und lesbare Termine */
+/* ——— Kalender ———
+ * Termine deckend mit weißer Schrift (Kategorie-Farbe über --cat), damit sie auf dem
+ * Glas-Hintergrund lesbar bleiben. Kopfzeile klebt oben, die Stundenspalte links:
+ * so lässt sich die Woche auf dem Handy auch seitlich scrollen.
+ */
+.week-grid-card { padding: 10px; overflow: hidden; touch-action: pan-y; --col-min: 0px; }
 .week-grid-tools { margin-bottom: 8px; gap: 8px; }
 .seg.seg-sm button { padding: 6px 11px; font-size: 12px; }
-.week-grid-card { touch-action: pan-y; }
-.week-block strong { white-space: normal; overflow-wrap: anywhere; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.week-chip { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 
-/* 3 Tage und Tag: genug Platz für echte Schriftgrößen */
-.week-span-3 .week-day-head, .week-span-1 .week-day-head { font-size: 12px; }
-.week-span-3 .week-block, .week-span-1 .week-block { padding: 5px 7px; font-size: 12px; border-radius: 10px; }
-.week-span-3 .week-block strong { font-size: 13px; line-height: 1.2; -webkit-line-clamp: 2; }
-.week-span-1 .week-block strong { font-size: 15px; line-height: 1.25; -webkit-line-clamp: 2; }
+.week-scroll { max-height: 64dvh; overflow: auto; overscroll-behavior: contain; border-radius: 14px; }
+.week-inner { min-width: calc(40px + var(--cols, 7) * var(--col-min)); }
+.week-sticky { position: sticky; top: 0; z-index: 6;
+  background: color-mix(in srgb, var(--color-bg) 88%, var(--color-primary)); padding-bottom: 2px; }
+.week-head, .week-allday, .week-body { display: grid; grid-template-columns: 40px repeat(var(--cols, 7), minmax(var(--col-min), 1fr)); gap: 4px; }
+.week-corner { position: sticky; left: 0; z-index: 2; background: inherit; }
+.week-day-head { display: flex; flex-direction: column; align-items: center; padding: 4px 0 8px; font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+.week-day-head strong { font-size: 18px; color: var(--color-text); width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+.week-day-head.today strong { background: linear-gradient(135deg, var(--color-primary), var(--color-primary-2)); color: #fff; }
+.week-allday { border-bottom: 1px solid var(--glass-border); padding-bottom: 6px; align-items: start; }
+.week-allday .week-corner { font-size: 10px; padding-top: 6px; }
+.week-allday-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+
+/* gemeinsame Fläche für Termine */
+.week-chip, .week-block, .week-stack-row {
+  --cat-c: var(--cat, var(--color-primary));
+  background: color-mix(in srgb, var(--cat-c) 72%, #14121c);
+  color: #fff;
+  border: none;
+  border-left: 4px solid color-mix(in srgb, var(--cat-c) 60%, #fff);
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme-mode='light'] .week-chip,
+:root[data-theme-mode='light'] .week-block,
+:root[data-theme-mode='light'] .week-stack-row {
+  background: color-mix(in srgb, var(--cat-c) 20%, #fff);
+  color: #15131c;
+  border-left-color: var(--cat-c);
+}
+.week-chip { font-size: 12px; font-weight: 700; line-height: 1.25; padding: 5px 7px; border-radius: 8px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
+.week-chip.done, .week-block.done, .week-stack-row.done { opacity: 0.5; text-decoration: line-through; }
+
+.week-body { position: relative; margin-top: 8px; }
+.week-hours { position: sticky; left: 0; z-index: 4; background: color-mix(in srgb, var(--color-bg) 70%, transparent); border-radius: 8px; }
+.week-hours span { position: absolute; right: 6px; font-size: 11px; font-weight: 600; color: var(--color-text-secondary); transform: translateY(-50%); }
+.week-col { position: relative; border-left: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent); }
+.week-slot { position: absolute; left: 0; right: 0; border: none; border-top: 1px solid color-mix(in srgb, var(--color-text) 8%, transparent); background: none; cursor: pointer; padding: 0; }
+.week-slot:hover { background: color-mix(in srgb, var(--color-primary) 10%, transparent); }
+
+.week-block { position: absolute; z-index: 1; border-radius: 9px; padding: 4px 6px; display: flex; flex-direction: column; gap: 1px; overflow: hidden;
+  box-shadow: 0 3px 10px -4px rgba(0, 0, 0, 0.5); font-size: 11px; }
+.week-block strong { font-size: 13px; font-weight: 700; line-height: 1.2; overflow: hidden; overflow-wrap: break-word; hyphens: auto;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.week-block span { font-size: 11px; font-weight: 600; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* mehrere Termine zur selben Zeit: ein Block, eine Zeile je Termin */
+.week-stack { position: absolute; left: 1px; right: 1px; z-index: 2; display: flex; flex-direction: column; gap: 3px; padding: 3px;
+  border-radius: 11px; background: color-mix(in srgb, var(--color-bg) 75%, transparent); box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.55); }
+.week-stack-row { flex: 1; min-height: 44px; border-radius: 8px; padding: 3px 6px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.week-stack-row span { font-size: 11px; font-weight: 600; opacity: 0.9; }
+.week-stack-row strong { font-size: 13px; font-weight: 700; line-height: 1.15; overflow: hidden; overflow-wrap: break-word; hyphens: auto;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.week-stack-row em { font-style: normal; font-size: 12px; opacity: 0.85; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tag: eine Zeile je Termin, Uhrzeit vorne */
+.week-span-1 .week-stack-row { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 36px; padding: 4px 10px; }
+.week-span-1 .week-stack-row span { font-size: 13px; flex: none; }
+.week-span-1 .week-stack-row strong { font-size: 15px; -webkit-line-clamp: 1; }
+
+.week-now { position: absolute; left: -3px; right: 0; height: 2px; background: var(--color-danger); z-index: 3; pointer-events: none; }
+.week-now::before { content: ''; position: absolute; left: -3px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); }
+
+/* Tag: viel Platz */
+.week-span-1 .week-block { padding: 6px 10px; }
+.week-span-1 .week-block strong { font-size: 16px; }
 .week-span-1 .week-block span { font-size: 13px; }
-.week-span-3 .week-chip, .week-span-1 .week-chip { font-size: 12px; padding: 5px 7px; }
-.week-span-1 .week-chip { font-size: 14px; }
-.week-span-3 .week-hours span, .week-span-1 .week-hours span { font-size: 11px; }
-.week-block { box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45); }
-/* Woche: lieber abschneiden als mitten im Wort trennen */
-.week-span-7 .week-block strong, .week-span-7 .week-chip { overflow-wrap: normal; hyphens: manual; word-break: normal; }
+.week-span-1 .week-chip { font-size: 14px; padding: 7px 10px; }
+
+/* Woche: auf dem Handy Mindestbreite je Tag, dafür seitlich scrollbar */
+@media (max-width: 699px) {
+  .week-span-7 { --col-min: 84px; }
+}
+.week-span-7 .week-block strong { font-size: 12px; }
+.week-span-7 .week-stack-row strong { font-size: 12px; }
+.week-span-7 .week-stack-row { min-height: 42px; }
