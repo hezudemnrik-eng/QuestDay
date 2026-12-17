@@ -148,12 +148,14 @@
 145. Speichern-Knopf zusätzlich oben im Formular – auch bei offener Tastatur erreichbar
 146. Formulare passen sich der sichtbaren Fläche über der iOS-Tastatur an
 147. Aufgaben, Ziele, Planer, Statistik, Einstellungen und alle Formulare im Glas-Design mit Akzentfarbe
-148. Kalender mit Ansicht Tag / 3 Tage / Woche – auf dem iPhone standardmäßig 3 Tage, Auswahl wird gemerkt
+148. Kalender mit Ansicht Tag / 3 Tage / Woche – auf dem iPhone standardmäßig Tag (wie iOS), Auswahl wird gemerkt
 149. Kalender per Wischen blättern
-150. Überlappende Termine als ein Block mit einer lesbaren Zeile je Termin (Uhrzeit + Titel)
+150. Termine an echter Anfangs- und Endzeit („10:00 – 11:00“), Überschneidungen nebeneinander, freie Spalten werden genutzt
 151. Check-in jederzeit bearbeiten – auf „Heute“ und im Wochen-Rückblick, auch für vergangene Wochen nachtragen
 152. Termine deckend in Kategorie-Farbe mit weißer, fetter Schrift – auch im hellen Modus gut lesbar
 153. Woche auf dem iPhone seitlich scrollbar mit Mindestbreite je Tag; Kopfzeile und Stunden bleiben stehen
+154. Tagesansicht mit Wochenleiste: Tag antippen, Punkte zeigen die Anzahl der Termine
+155. Halbstunden-Linien im Raster; Tippen auf einen Tageskopf öffnet diesen Tag
 
 ## Weiterhin vorhanden
 

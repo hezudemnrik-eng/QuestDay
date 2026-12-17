@@ -16,19 +16,13 @@ import { iso, today, weekStartOf } from '../data/lifeRepo'
 import { useNow } from '../hooks'
 import { nutritionRange, trainingsRange, weightRows } from '../vault/fitnessData'
 import CheckinSheet from './CheckinSheet'
+import { layoutDay, type Block } from './weekLayout'
 import './life-views.css'
 
 const START_HOUR = 6
 const END_HOUR = 23
-/** Höhe einer Stunde: in der Woche kompakt, bei 1 oder 3 Tagen Platz für zwei Titelzeilen. */
-const hourHeight = (span: Span) => (span === 7 ? 52 : 66)
-
-interface Block {
-  task: Task
-  start: number
-  end: number
-  done: boolean
-}
+/** Höhe einer Stunde: in der Woche kompakt, im Tag genug für Titel und Uhrzeit auch bei 30 Minuten. */
+const hourHeight = (span: Span) => (span === 7 ? 52 : span === 3 ? 66 : 80)
 
 function toMinutes(t: string) {
   const [h, m] = t.split(':').map(Number)
@@ -41,24 +35,8 @@ const SPAN_KEY = 'week-span'
 function initialSpan(): Span {
   const stored = Number(localStorage.getItem(SPAN_KEY))
   if (stored === 1 || stored === 3 || stored === 7) return stored
-  // Auf dem Handy sind sieben Spalten zu schmal zum Lesen.
-  return window.matchMedia('(max-width: 699px)').matches ? 3 : 7
-}
-
-/** Fasst sich überschneidende Termine zu Gruppen zusammen (sortiert nach Beginn). */
-function overlapGroups(blocks: Block[]): Block[][] {
-  const groups: Block[][] = []
-  let groupEnd = -1
-  for (const b of [...blocks].sort((x, y) => x.start - y.start || y.end - x.end)) {
-    if (groups.length && b.start < groupEnd) {
-      groups[groups.length - 1].push(b)
-      groupEnd = Math.max(groupEnd, b.end)
-    } else {
-      groups.push([b])
-      groupEnd = b.end
-    }
-  }
-  return groups
+  // Auf dem Handy: ein Tag in voller Breite, wie im iOS-Kalender.
+  return window.matchMedia('(max-width: 699px)').matches ? 1 : 7
 }
 
 function timeOf(task: Task): { start: string | null; end: string | null } {
@@ -106,6 +84,17 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
       setGridStart(nextOffset === 0 ? today() : iso(addWeeks(monday, dir)))
     }
   }
+  /** Tag aus der Wochenleiste wählen (Tagesansicht). */
+  const selectDay = (date: string) => {
+    setGridStart(date)
+    setOffset(differenceInCalendarWeeks(parseISO(date), new Date(), { weekStartsOn: 1 }))
+  }
+  const stripDays = Array.from({ length: 7 }, (_, i) => iso(addDays(parseISO(weekStartOf(gridStart)), i)))
+  const stripCounts = useLiveQuery(async () => {
+    const counts: number[] = []
+    for (const d of stripDays) counts.push((await tasksDueOnDate(d)).length)
+    return counts
+  }, [stripDays.join()]) ?? []
   const goToday = () => {
     setOffset(0)
     setGridStart(today())
@@ -129,7 +118,8 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
         const { start, end } = timeOf(task)
         if (start) {
           const s = toMinutes(start)
-          timed.push({ task, start: s, end: end ? Math.max(toMinutes(end), s + 20) : s + 60, done })
+          // Ohne Endzeit: 30 Minuten annehmen, damit keine Überschneidung vorgetäuscht wird.
+          timed.push({ task, start: s, end: end ? Math.max(toMinutes(end), s + 15) : s + 30, hasEnd: !!end, done })
         } else allDay.push({ task, done })
       }
       result.push({ date, timed, allDay })
@@ -211,19 +201,34 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
             </div>
             {span !== 7 && <span className="muted small">Wischen zum Blättern</span>}
           </div>
+          {span === 1 && (
+            <div className="day-strip" role="tablist" aria-label="Tag wählen">
+              {stripDays.map((d, i) => (
+                <button key={d} type="button" role="tab" aria-selected={d === gridStart}
+                  className={`day-strip-day${d === gridStart ? ' selected' : ''}${d === todayStr ? ' today' : ''}`}
+                  onClick={() => selectDay(d)}>
+                  <span>{format(parseISO(d), 'EEEEEE', { locale: de })}</span>
+                  <strong>{format(parseISO(d), 'd')}</strong>
+                  <i aria-hidden="true">{Array.from({ length: Math.min(3, stripCounts[i] ?? 0) }, (_, k) => <b key={k} />)}</i>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="week-scroll" ref={gridRef}>
             <div className="week-inner">
               <div className="week-sticky">
-                <div className="week-head">
+                {span !== 1 && <div className="week-head">
                   <span className="week-corner" />
                   {gridDays.map((d) => (
-                    <div key={d} className={`week-day-head${d === todayStr ? ' today' : ''}`}>
+                    <button key={d} type="button" className={`week-day-head${d === todayStr ? ' today' : ''}`}
+                      onClick={() => { setSpan(1); selectDay(d) }} aria-label={`${format(parseISO(d), 'EEEE, d. MMMM', { locale: de })} als Tag zeigen`}>
                       <span>{format(parseISO(d), span === 7 ? 'EEEEEE' : 'EEEE', { locale: de })}</span>
                       <strong>{format(parseISO(d), 'd')}</strong>
-                    </div>
+                    </button>
                   ))}
-                </div>
-                <div className="week-allday">
+                </div>}
+                {/* Ganztägig nur zeigen, wenn es etwas gibt – spart auf dem Handy Platz. */}
+                {data?.some((d) => d.allDay.length > 0) && <div className="week-allday">
                   <span className="week-corner muted small">ganztg.</span>
                   {data?.map((d) => (
                     <div key={d.date} className="week-allday-col">
@@ -235,7 +240,7 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
                       ))}
                     </div>
                   ))}
-                </div>
+                </div>}
               </div>
               <div className="week-body" style={{ height: hours.length * hourPx }}>
                 <div className="week-hours">
@@ -246,41 +251,41 @@ export default function WeekView({ onOpenSettings }: { onOpenSettings: () => voi
                     {hours.map((h) => (
                       <button key={h} type="button" className="week-slot" style={{ top: (h - START_HOUR) * hourPx, height: hourPx }} onClick={() => slotClick(d.date, h)} aria-label={`${d.date} ${h} Uhr`} />
                     ))}
-                    {overlapGroups(d.timed).map((group) => {
-                      const top = Math.max(0, ((group[0].start - START_HOUR * 60) / 60) * hourPx)
-                      // Überschneidungen: ein gemeinsamer Block mit einer lesbaren Zeile je Termin,
-                      // statt die Spalte in unlesbar schmale Streifen zu teilen.
-                      if (group.length === 1) {
-                        return group.map((b) => {
-                          const { start, end } = timeOf(b.task)
-                          return (
-                            <button key={b.task.id} type="button" className={`week-block${b.done ? ' done' : ''}`}
-                              style={{
-                                ...catStyle(b.task),
-                                top: Math.max(0, ((b.start - START_HOUR * 60) / 60) * hourPx),
-                                height: Math.max(26, ((b.end - b.start) / 60) * hourPx - 3),
-                                left: 1, right: 1,
-                              }}
-                              onClick={() => setEditing(b.task)}>
-                              <strong>{b.task.title}</strong>
-                              <span>{start}{end && span !== 7 ? `–${end}` : ''}{b.task.type === 'appointment' && b.task.location && span !== 7 ? ` · ${b.task.location}` : ''}</span>
-                            </button>
-                          )
-                        })
-                      }
-                      const groupEnd = Math.max(...group.map((b) => b.end))
-                      const rowHeight = span === 1 ? 40 : 50
-                      const height = Math.max(((groupEnd - group[0].start) / 60) * hourPx - 3, group.length * rowHeight + 6)
+                    {layoutDay(d.timed).map((b) => {
+                      const top = ((b.start - START_HOUR * 60) / 60) * hourPx
+                      const height = Math.max(22, ((b.end - b.start) / 60) * hourPx - 2)
+                      const { start, end } = timeOf(b.task)
+                      const location = b.task.type === 'appointment' ? b.task.location : null
+                      const share = b.colSpan / b.cols
+                      // In 3 Tagen/Woche reicht eine geteilte Spalte nicht für Text: dann nur der
+                      // Zeitbalken (Anfang/Ende bleiben sichtbar), Antippen zeigt den Termin.
+                      const bar = span !== 1 && share < (span === 7 ? 1 : 0.5)
+                      const narrow = !bar && (share < 0.5 || span === 7)
+                      // Kurze Termine: Uhrzeit und Titel in einer Zeile, damit beides sichtbar bleibt.
+                      const compact = height < (span === 1 ? 46 : 40)
+                      const timeLabel = b.hasEnd ? `${start} – ${end}` : `${start}`
                       return (
-                        <div key={group[0].task.id} className="week-stack" style={{ top, height }}>
-                          {group.map((b) => (
-                            <button key={b.task.id} type="button" className={`week-stack-row${b.done ? ' done' : ''}`} style={catStyle(b.task)} onClick={() => setEditing(b.task)}>
-                              <span>{timeOf(b.task).start}</span>
+                        <button key={b.task.id} type="button"
+                          className={`week-block${b.done ? ' done' : ''}${compact ? ' compact' : ''}${narrow ? ' narrow' : ''}${bar ? ' bar' : ''}`}
+                          style={{
+                            ...catStyle(b.task),
+                            top: Math.max(0, top), height,
+                            left: `calc(${(b.col / b.cols) * 100}% + 1px)`,
+                            width: `calc(${(b.colSpan / b.cols) * 100}% - 3px)`,
+                            zIndex: 1 + b.col,
+                          }}
+                          aria-label={`${b.task.title}, ${timeLabel}`}
+                          onClick={() => setEditing(b.task)}>
+                          {bar ? null : compact ? (
+                            <span className="week-block-line"><strong>{b.task.title}</strong> <em>{timeLabel}</em></span>
+                          ) : (
+                            <>
                               <strong>{b.task.title}</strong>
-                              {span === 1 && b.task.type === 'appointment' && b.task.location && <em>{b.task.location}</em>}
-                            </button>
-                          ))}
-                        </div>
+                              <em>{narrow && span !== 1 ? start : timeLabel}</em>
+                              {location && !narrow && <span className="week-block-loc">📍 {location}</span>}
+                            </>
+                          )}
+                        </button>
                       )
                     })}
                     {d.date === todayStr && nowMinutes >= START_HOUR * 60 && nowMinutes <= END_HOUR * 60 && (
