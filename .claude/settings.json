@@ -16,5 +16,19 @@
         "repo": "0design/unslop-skill"
       }
     }
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check.mjs\"",
+            "timeout": 180,
+            "statusMessage": "Prüfe QuestDay..."
+          }
+        ]
+      }
+    ]
   }
 }
