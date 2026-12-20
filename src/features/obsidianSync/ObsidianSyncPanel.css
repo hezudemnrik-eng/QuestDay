@@ -94,3 +94,53 @@
   cursor: pointer;
   opacity: 0.75;
 }
+
+/* Schreibsperre: ohne PIN nur lesen */
+.obsidian-sync-access {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+}
+.obsidian-sync-access.is-unlocked {
+  border-color: color-mix(in srgb, var(--color-warning) 60%, transparent);
+}
+.obsidian-sync-access-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.obsidian-sync-access-badge {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.obsidian-sync-pin-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.obsidian-sync-pin-row input {
+  width: 7.5em;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  /* mindestens 16px, sonst zoomt Safari hinein */
+  font-size: 18px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.obsidian-sync-pin-row .btn {
+  flex: 1;
+  min-height: 44px;
+}
+.obsidian-sync-pin-error {
+  margin: 6px 0 0;
+  color: var(--color-danger);
+  font-size: 0.85rem;
+}

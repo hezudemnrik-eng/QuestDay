@@ -1,4 +1,5 @@
 import { getSyncSettings, type ObsidianSyncSettings } from './settings'
+import { isWriteUnlocked } from './writeAccess'
 
 /**
  * GitHub-Zugriff über die Git-Data-API statt der Contents-API.
@@ -216,6 +217,13 @@ export async function pushCommit(
   mutations: readonly TreeMutation[],
   message: string,
 ): Promise<string> {
+  // Einzige Stelle, an der die App ins Repo schreibt - deshalb wird die Sperre hier geprüft.
+  if (!isWriteUnlocked()) {
+    throw new ObsidianSyncError(
+      'Nur Lesen: Schreiben ins Vault ist gesperrt. In den Einstellungen mit der PIN freischalten.',
+      'config',
+    )
+  }
   const baseCommit = (await getJson(
     settings,
     `/git/commits/${headCommitSha}`,

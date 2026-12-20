@@ -38,6 +38,7 @@ import {
 import { renderVault, shaVault } from './render/renderVault'
 import { repoKeyOf } from './settings'
 import { commitSyncState, loadSyncState, type SyncState } from './syncState'
+import { isWriteUnlocked } from './writeAccess'
 import { CONFLICTS_DIR, DATA_PATH, LEGACY_DIR, classifyPath as classifyCorePath, conflictPath, isUnderPrefix } from './vaultPaths'
 import { applyLifePath, isLifePath, renderLifeVault } from '../../life/vault/lifeVault'
 import { classifyLifePath } from '../../life/vault/lifeVaultFormat'
@@ -83,6 +84,8 @@ export interface SyncResult {
   commitSha: string | null
   quarantined: string[]
   warnings: string[]
+  /** Änderungen, die wegen der Schreibsperre nicht ins Vault geschrieben wurden. */
+  heldBack: number
 }
 
 /** Höchstzahl der pro Lauf geladenen Dateien; der Rest kommt in den Folgeläufen nach. */
@@ -100,6 +103,7 @@ function emptyResult(): SyncResult {
     commitSha: null,
     quarantined: [],
     warnings: [],
+    heldBack: 0,
   }
 }
 
@@ -301,6 +305,18 @@ async function runSyncOnce(): Promise<SyncResult> {
   const nurAbzug =
     mutations.length > 0 && mutations.every((mutation) => mutation.path === DATA_PATH)
   if (nurAbzug && remoteShas[DATA_PATH] !== undefined) {
+    mutations.length = 0
+  }
+
+  // Ohne Freischaltung nur lesen: nichts schreiben. Lokale Änderungen bleiben als
+  // „noch nicht abgeglichen“ stehen und gehen nach der Freischaltung beim nächsten Lauf raus.
+  if (mutations.length > 0 && !isWriteUnlocked()) {
+    result.heldBack = mutations.length
+    if (conflictBackups.length > 0) {
+      result.warnings.push(
+        `Nur Lesen: ${conflictBackups.length} lokale Änderung${conflictBackups.length === 1 ? '' : 'en'} wurde${conflictBackups.length === 1 ? '' : 'n'} durch den Stand im Vault ersetzt, ohne Sicherung im Repo.`,
+      )
+    }
     mutations.length = 0
   }
 

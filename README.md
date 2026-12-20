@@ -47,6 +47,17 @@ JSON-Datei mit dem kompletten Datenbestand, aus der sich ein neues Gerät einric
 Einrichtung unter **Einstellungen → Synchronisierung**: Benutzername, Repo-Name, Branch und ein
 Fine-grained Personal Access Token mit **Contents: read and write** auf genau dieses Repo.
 
+### Nur Lesen, bis die PIN eingegeben ist
+
+Ohne Freischaltung liest die App das Vault nur: Änderungen aus Obsidian und der Fitness-App
+kommen an, geschrieben wird nichts. Eigene Änderungen bleiben lokal gespeichert und gehen erst
+nach der Freischaltung beim nächsten Abgleich ins Repo. Freigeschaltet wird unter
+**Einstellungen → Synchronisierung** mit der vierstelligen PIN, pro Gerät, bis „Wieder sperren“.
+
+Die Sperre sitzt in `pushCommit` (`githubApi.ts`), der einzigen Stelle, die ins Repo schreibt.
+Sie schützt vor versehentlichem Schreiben, nicht vor Angreifern: Wer den Token hat, kann auch
+ohne die App schreiben. Wer echten Schutz will, gibt dem Token nur **Contents: read-only**.
+
 ### Was im Repo liegt
 
 ```
