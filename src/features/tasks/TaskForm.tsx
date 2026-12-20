@@ -14,6 +14,7 @@ import {
 import CategoryPicker from '../categories/CategoryPicker'
 import WeekdayPicker from '../../components/WeekdayPicker'
 import { CloseIcon, TrashIcon } from '../../components/icons'
+import { exportTaskToIcs, isAppleMobile, isExportable } from '../calendarExport/exportIcs'
 
 interface Props {
   onClose: () => void
@@ -63,6 +64,49 @@ export default function TaskForm({ onClose, defaultDate, task }: Props) {
   const [startTime, setStartTime] = useState(task?.type === 'appointment' ? task.startTime : '')
   const [endTime, setEndTime] = useState(task?.type === 'appointment' ? (task.endTime ?? '') : '')
   const [location, setLocation] = useState(task?.type === 'appointment' ? (task.location ?? '') : '')
+
+  const [calendarMsg, setCalendarMsg] = useState<string | null>(null)
+
+  /** Aufgabe aus den aktuellen Formularwerten, auch ungespeicherte Änderungen. */
+  const draftTask = (): Task | null => {
+    if (!title.trim()) return null
+    const base = {
+      id: task?.id ?? '',
+      title: title.trim(),
+      categoryId,
+      createdAt: task?.createdAt ?? new Date().toISOString(),
+      completed: false,
+      completedAt: null,
+      reminderTime: reminderTime ? new Date(reminderTime).toISOString() : null,
+      reminderFired: false,
+    }
+    if (taskType === 'oneoff') return { ...base, type: 'oneoff', dueDate: dueDate || null, time: time || null }
+    if (taskType === 'recurring') {
+      return { ...base, type: 'recurring', frequency, weekdays: frequency === 'weekly' ? weekdays : [], time: time || null }
+    }
+    if (!apptDate || !startTime) return null
+    return {
+      ...base,
+      type: 'appointment',
+      date: apptDate,
+      startTime,
+      endTime: endTime || null,
+      location: location || null,
+    }
+  }
+
+  const draft = draftTask()
+  const canAddToCalendar = draft !== null && isExportable(draft)
+
+  const handleAddToCalendar = async () => {
+    if (!draft) return
+    try {
+      await exportTaskToIcs(draft)
+      setCalendarMsg(isAppleMobile() ? 'Tippe im Kalender-Fenster auf „Hinzufügen“.' : 'Kalenderdatei erstellt.')
+    } catch {
+      setCalendarMsg('Kalendereintrag konnte nicht erstellt werden.')
+    }
+  }
 
   const handleDelete = async () => {
     if (!task) return
@@ -273,6 +317,25 @@ export default function TaskForm({ onClose, defaultDate, task }: Props) {
               value={reminderTime}
               onChange={(e) => setReminderTime(e.target.value)}
             />
+          </div>
+
+          <div className="field calendar-add">
+            <button
+              type="button"
+              className="btn btn-secondary btn-block calendar-add-btn"
+              onClick={handleAddToCalendar}
+              disabled={!canAddToCalendar}
+            >
+              📅 Zum Apple Kalender hinzufügen
+            </button>
+            <p className="calendar-add-hint" aria-live="polite">
+              {calendarMsg ??
+                (canAddToCalendar
+                  ? 'Fügt nur diesen Eintrag zum Kalender hinzu.'
+                  : taskType === 'oneoff'
+                    ? 'Setze ein Fälligkeitsdatum, um die Aufgabe in den Kalender zu übernehmen.'
+                    : 'Titel, Datum und Startzeit ausfüllen.')}
+            </p>
           </div>
 
           <div className="sheet-footer">

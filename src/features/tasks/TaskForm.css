@@ -31,3 +31,21 @@
   border-color: var(--color-primary);
   color: #fff;
 }
+
+/* Einzelnen Eintrag in den Apple Kalender übernehmen */
+.calendar-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.calendar-add-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.calendar-add-hint {
+  margin: 6px 2px 0;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
