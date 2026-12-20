@@ -10,6 +10,7 @@ import { todayISODate } from '../../utils/dateUtils'
 import { CATEGORIES, oneOff, recurring } from '../../test/fixtures'
 import { lifeDb } from '../../life/data/lifeDb'
 import { addLog, saveNote, saveJournal, deleteLog } from '../../life/data/lifeRepo'
+import { lockWrite, unlockWrite } from './writeAccess'
 
 /**
  * Ein Fake-GitHub, das gerade genug kann, um die Zusagen des Verfahrens zu prüfen:
@@ -137,6 +138,8 @@ beforeEach(async () => {
   clearSyncState()
   await resetDb()
   saveSyncSettings({ username: 'me', repo: 'vault', branch: 'main', token: 'tok' })
+  // Die meisten Tests prüfen das Schreiben; die Sperre hat unten eigene Tests.
+  unlockWrite('1111')
   github = new FakeGitHub()
   github.files.set('README.md', '# Mein Vault\n')
   vi.stubGlobal('fetch', github.fetch)
@@ -621,5 +624,48 @@ describe('runSync – Dateien der Fitness-App (nur lesen)', () => {
     github.touch()
     await runSync()
     expect(await lifeDb.vaultDocs.get(LOG)).toBeUndefined()
+  })
+})
+
+describe('Schreibsperre', () => {
+  it('liest ohne Freischaltung nur und schreibt nichts ins Repo', async () => {
+    lockWrite()
+    await db.tasks.put(oneOff({ id: 'o1', title: 'Müll rausbringen' }))
+    const result = await runSync()
+
+    expect(github.commits).toBe(0)
+    expect(result.pushed).toBe(0)
+    expect(result.heldBack).toBeGreaterThan(0)
+    expect([...github.files.keys()]).toEqual(['README.md'])
+  })
+
+  it('übernimmt auch gesperrt Änderungen aus dem Vault', async () => {
+    unlockWrite('1111')
+    await db.tasks.put(oneOff({ id: 'o1', title: 'Müll rausbringen', dueDate: todayISODate() }))
+    await runSync()
+    lockWrite()
+
+    const dayPath = `QuestDay/Tage/${todayISODate()}.md`
+    github.files.set(dayPath, github.files.get(dayPath)!.replace('- [ ]', '- [x]'))
+    github.touch()
+    const commitsBefore = github.commits
+    const result = await runSync()
+
+    expect(result.imported).toBeGreaterThan(0)
+    expect(await db.taskCompletions.count()).toBe(1)
+    expect(github.commits).toBe(commitsBefore)
+  })
+
+  it('schreibt zurückgehaltene Änderungen nach der Freischaltung', async () => {
+    lockWrite()
+    await db.tasks.put(oneOff({ id: 'o1', title: 'Später hochladen', dueDate: todayISODate() }))
+    await runSync()
+    expect(github.commits).toBe(0)
+
+    expect(unlockWrite('0000')).toBe(false)
+    expect(unlockWrite('1111')).toBe(true)
+    await runSync()
+    expect(github.commits).toBe(1)
+    expect(github.files.get(`QuestDay/Tage/${todayISODate()}.md`)).toContain('Später hochladen')
   })
 })

@@ -6,6 +6,7 @@ import { useSyncScheduler } from './useSyncScheduler'
 import { loadSyncState } from './syncState'
 import { countDuplicateSubSteps, mergeDuplicateSubSteps } from '../goals/goalRepository'
 import { PREFIX } from './vaultPaths'
+import { PIN_LENGTH, isWriteUnlocked, lockWrite, onWriteAccessChange, unlockWrite } from './writeAccess'
 import './ObsidianSyncPanel.css'
 
 type MessageType = 'idle' | 'busy' | 'success' | 'error'
@@ -25,6 +26,31 @@ export default function ObsidianSyncPanel() {
   const [message, setMessage] = useState<{ type: MessageType; text: string }>({ type: 'idle', text: '' })
   const [quarantined, setQuarantined] = useState<string[]>([])
   const [doppelte, setDoppelte] = useState(0)
+  const [canWrite, setCanWrite] = useState(isWriteUnlocked)
+  const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState(false)
+
+  useEffect(() => onWriteAccessChange(() => setCanWrite(isWriteUnlocked())), [])
+
+  function handleUnlock(e: React.FormEvent) {
+    e.preventDefault()
+    if (!unlockWrite(pin)) {
+      setPinError(true)
+      setPin('')
+      return
+    }
+    setPin('')
+    setPinError(false)
+    setCanWrite(true)
+    // Zurückgehaltene Änderungen gleich hochladen.
+    void handleSync()
+  }
+
+  function handleLock() {
+    lockWrite()
+    setCanWrite(false)
+    setMessage({ type: 'success', text: 'Gesperrt – die App liest das Vault jetzt nur noch.' })
+  }
 
   useEffect(() => {
     const existing = getSyncSettings()
@@ -78,6 +104,7 @@ export default function ObsidianSyncPanel() {
     if (result.imported > 0) parts.push(`${result.imported} übernommen`)
     if (result.deleted > 0) parts.push(`${result.deleted} gelöscht`)
     if (result.pushed > 0) parts.push(`${result.pushed} geschrieben`)
+    if (result.heldBack > 0) parts.push(`${result.heldBack} nicht geschrieben (nur Lesen)`)
     setMessage({
       type: 'success',
       text: parts.length > 0 ? `Abgeglichen: ${parts.join(', ')}.` : 'Alles aktuell – nichts zu tun.',
@@ -104,6 +131,48 @@ export default function ObsidianSyncPanel() {
         Schreibt deinen Bestand als Markdown nach <code>{PREFIX}/</code> in ein privates GitHub-Repo und
         übernimmt umgekehrt, was du in Obsidian änderst.
       </p>
+
+      <div className={`obsidian-sync-access ${canWrite ? 'is-unlocked' : 'is-locked'}`}>
+        <div className="obsidian-sync-access-head">
+          <span className="obsidian-sync-access-badge">{canWrite ? '✏️ Lesen und Schreiben' : '🔒 Nur Lesen'}</span>
+          {canWrite && (
+            <button type="button" className="btn btn-secondary" onClick={handleLock} disabled={busy}>
+              Wieder sperren
+            </button>
+          )}
+        </div>
+        {canWrite ? (
+          <p className="obsidian-sync-hint">Diese App darf auf diesem Gerät ins Vault schreiben.</p>
+        ) : (
+          <form className="obsidian-sync-pin" onSubmit={handleUnlock}>
+            <p className="obsidian-sync-hint">
+              Die App liest das Vault nur. Deine Änderungen hier bleiben gespeichert und werden erst nach
+              der Freischaltung ins Vault geschrieben.
+            </p>
+            <div className="obsidian-sync-pin-row">
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                maxLength={PIN_LENGTH}
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, ''))
+                  setPinError(false)
+                }}
+                placeholder="PIN"
+                aria-label="PIN zum Freischalten"
+                aria-invalid={pinError}
+              />
+              <button type="submit" className="btn btn-primary" disabled={pin.length !== PIN_LENGTH || busy}>
+                Schreiben freischalten
+              </button>
+            </div>
+            {pinError && <p className="obsidian-sync-pin-error">Falsche PIN.</p>}
+          </form>
+        )}
+      </div>
 
       <div className="obsidian-sync-fields">
         <label>
@@ -226,7 +295,7 @@ export default function ObsidianSyncPanel() {
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={busy}
+            disabled={busy || !canWrite}
             onClick={() =>
               handleAction(cleanUpLegacyFiles, 'Entferne alte 10-Quests-Dateien…', 'Alte Dateien entfernt.')
             }

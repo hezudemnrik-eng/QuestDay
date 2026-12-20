@@ -157,6 +157,7 @@
 154. Tagesansicht mit Wochenleiste: Tag antippen, Punkte zeigen die Anzahl der Termine
 155. Halbstunden-Linien im Raster; Tippen auf einen Tageskopf öffnet diesen Tag
 156. „Zum Apple Kalender hinzufügen“ in der Bearbeitungsansicht von Aufgaben und Terminen: übernimmt genau diesen Eintrag (auch ungespeicherte Änderungen) inkl. Ort und Erinnerung als Kalender-Alarm
+157. Obsidian-Sync liest ohne PIN nur; Schreiben ins Vault erst nach Freischaltung mit vierstelliger PIN (pro Gerät, jederzeit wieder sperrbar)
 
 ## Weiterhin vorhanden
 
